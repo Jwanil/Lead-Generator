@@ -8,6 +8,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only token: CI only checks out code and uploads a report artifact.
+permissions:
+  contents: read
+
 env:
   TURBO_TELEMETRY_DISABLED: '1'
   CI: 'true'
@@ -15,7 +19,6 @@ env:
   DATABASE_URL: postgres://leadgen:leadgen@127.0.0.1:5432/leadgen
   DATABASE_URL_TEST: postgres://leadgen:leadgen@127.0.0.1:5432/leadgen_test
   REDIS_URL: redis://127.0.0.1:6379
-  BACKUP_PASSPHRASE: ci-only-backup-passphrase
 
 jobs:
   ci:
@@ -68,9 +71,6 @@ jobs:
           pg_restore --version
           openssl version
 
-      - name: Create test database
-        run: PGPASSWORD=leadgen psql -h 127.0.0.1 -U leadgen -d leadgen -c 'CREATE DATABASE leadgen_test'
-
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm format:check
@@ -79,12 +79,12 @@ jobs:
 
       - run: pnpm typecheck
 
-      # App database (used by the e2e web server) and the test database.
-      - run: pnpm db:migrate
-
+      # Smoke test of the real entry point: migrations, then the reference seed (admin user and
+      # draft country policies). The unit tests create and reset leadgen_test themselves, and
+      # the e2e global setup prepares its own leadgen_e2e database.
       - run: pnpm db:migrate
         env:
-          DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
+          ADMIN_EMAIL: ci-admin@example.com
 
       - run: pnpm test
 
