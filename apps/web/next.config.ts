@@ -11,7 +11,16 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@leadgen/ui', '@leadgen/db', '@leadgen/core'],
+  transpilePackages: ['@leadgen/ui', '@leadgen/db', '@leadgen/core', '@leadgen/integrations'],
+  serverExternalPackages: [
+    '@bull-board/api',
+    '@bull-board/hono',
+    '@bull-board/ui',
+    'bullmq',
+    'ioredis',
+    'pino',
+    'pino-pretty',
+  ],
   outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
 };
 

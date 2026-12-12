@@ -1,0 +1,93 @@
+import { describe, expect, it, vi } from 'vitest';
+import { HEARTBEAT_KEY, QUEUE_NAMES } from '@leadgen/integrations';
+import { getSystemHealth, localMidnight, type SystemHealthDeps } from './system-health';
+
+const NOW = new Date('2026-06-15T12:00:00.000Z');
+
+function makeDeps(overrides: Partial<SystemHealthDeps> = {}): SystemHealthDeps {
+  return {
+    getQueueCounts: async () => ({ waiting: 0, active: 0, failed: 0, delayed: 0 }),
+    getApiUsageSince: async () => [],
+    redis: { get: async () => null },
+    readFile: async () => null,
+    now: () => NOW,
+    dataDir: '/data',
+    logger: { warn: vi.fn() },
+    ...overrides,
+  };
+}
+
+describe('getSystemHealth', () => {
+  it('reports the empty state', async () => {
+    const h = await getSystemHealth(makeDeps());
+    expect(h.queues.map((q) => q.name)).toEqual([...QUEUE_NAMES]);
+    expect(h.queuesError).toBe(false);
+    expect(h.apiUsage).toEqual([]);
+    expect(h.mailbox.configured).toBe(false);
+    expect(h.backup).toEqual({ at: null, file: null, bytes: null, stale: false });
+    expect(h.heartbeat).toEqual({ at: null, stale: true });
+  });
+
+  it('passes local midnight and returns usage rows', async () => {
+    const getApiUsageSince = vi.fn(async () => [{ provider: 'places', units: 3, costUsd: 0.1 }]);
+    const h = await getSystemHealth(makeDeps({ getApiUsageSince }));
+    expect(getApiUsageSince).toHaveBeenCalledWith(localMidnight(NOW));
+    expect(h.apiUsage).toEqual([{ provider: 'places', units: 3, costUsd: 0.1 }]);
+  });
+
+  it('flags a backup older than 36 hours as stale', async () => {
+    const at = new Date(NOW.getTime() - 37 * 3_600_000).toISOString();
+    const readFile = vi.fn(async () => JSON.stringify({ at, file: 'b.sql.gz', bytes: 10 }));
+    const h = await getSystemHealth(makeDeps({ readFile }));
+    expect(readFile).toHaveBeenCalledWith('/data/backups/last-backup.json');
+    expect(h.backup).toEqual({ at, file: 'b.sql.gz', bytes: 10, stale: true });
+  });
+
+  it('treats a recent backup as fresh', async () => {
+    const at = new Date(NOW.getTime() - 3_600_000).toISOString();
+    const readFile = async () => JSON.stringify({ at, file: 'b.sql.gz', bytes: 10 });
+    expect((await getSystemHealth(makeDeps({ readFile }))).backup.stale).toBe(false);
+  });
+
+  it('treats malformed backup JSON as no backup and logs a warning', async () => {
+    const logger = { warn: vi.fn() };
+    const h = await getSystemHealth(makeDeps({ readFile: async () => '{nope', logger }));
+    expect(h.backup.at).toBeNull();
+    expect(logger.warn).toHaveBeenCalled();
+  });
+
+  it('flags a heartbeat older than 3 minutes as stale', async () => {
+    const at = new Date(NOW.getTime() - 4 * 60_000).toISOString();
+    const get = vi.fn(async () => JSON.stringify({ at }));
+    const h = await getSystemHealth(makeDeps({ redis: { get } }));
+    expect(get).toHaveBeenCalledWith(HEARTBEAT_KEY);
+    expect(h.heartbeat).toEqual({ at, stale: true });
+  });
+
+  it('treats a recent heartbeat as fresh', async () => {
+    const at = new Date(NOW.getTime() - 30_000).toISOString();
+    const h = await getSystemHealth(
+      makeDeps({ redis: { get: async () => JSON.stringify({ at }) } }),
+    );
+    expect(h.heartbeat).toEqual({ at, stale: false });
+  });
+
+  it('survives queue and redis failures', async () => {
+    const logger = { warn: vi.fn() };
+    const h = await getSystemHealth(
+      makeDeps({
+        logger,
+        getQueueCounts: async () => {
+          throw new Error('down');
+        },
+        redis: {
+          get: async () => {
+            throw new Error('down');
+          },
+        },
+      }),
+    );
+    expect(h.queuesError).toBe(true);
+    expect(h.heartbeat.stale).toBe(true);
+  });
+});

@@ -26,3 +26,6 @@ export function createRedisConnection(url: string): Redis {
 export function getQueue(name: QueueName, connection: Redis): Queue {
   return new Queue(name, { connection });
 }
+
+/** Redis key the worker writes `{ "at": ISO }` to once a minute; the web app reads it. */
+export const HEARTBEAT_KEY = 'leadgen:worker:heartbeat';

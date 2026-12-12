@@ -1,7 +1,6 @@
 import type { Job } from 'bullmq';
 import type { Logger } from 'pino';
-
-export const HEARTBEAT_KEY = 'leadgen:worker:heartbeat';
+import { HEARTBEAT_KEY } from '@leadgen/integrations';
 
 /** The subset of ioredis the processor needs. */
 export interface HeartbeatRedis {
