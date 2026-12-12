@@ -539,8 +539,7 @@
           "type": "consent_basis",
           "typeSchema": "public",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'legitimate_interest'"
+          "notNull": true
         },
         "status": {
           "name": "status",

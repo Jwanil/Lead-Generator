@@ -71,4 +71,28 @@ describe('schema', () => {
     await expect(db.execute(sql`DELETE FROM suppression`)).rejects.toThrow();
     await expect(db.execute(sql`TRUNCATE suppression`)).rejects.toThrow();
   });
+
+  it('requires consent_basis on contact (no default)', async () => {
+    const err = await db
+      .execute(
+        sql`INSERT INTO contact (company_id, email) VALUES (gen_random_uuid(), 'x@example.test')`,
+      )
+      .then(
+        () => null,
+        (e: unknown) => e as { cause?: { code?: string; column?: string } },
+      );
+    expect(err?.cause?.code).toBe('23502');
+    expect(err?.cause?.column).toBe('consent_basis');
+  });
+
+  it('documents places-sourced fields in the database', async () => {
+    const res = await db.execute<{ c: string | null }>(
+      sql`SELECT obj_description('company'::regclass, 'pg_class') AS c`,
+    );
+    expect(res.rows[0]?.c).toMatch(/never exported/);
+    const col = await db.execute<{ c: string | null }>(
+      sql`SELECT col_description('company'::regclass, attnum) AS c FROM pg_attribute WHERE attrelid = 'company'::regclass AND attname = 'phone_e164'`,
+    );
+    expect(col.rows[0]?.c).toMatch(/never exported/);
+  });
 });

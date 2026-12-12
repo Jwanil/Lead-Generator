@@ -96,7 +96,7 @@ CREATE TABLE "contact" (
 	"role_address" boolean DEFAULT false NOT NULL,
 	"name" text,
 	"title" text,
-	"consent_basis" "consent_basis" DEFAULT 'legitimate_interest' NOT NULL,
+	"consent_basis" "consent_basis" NOT NULL,
 	"status" "contact_status" DEFAULT 'active' NOT NULL
 );
 --> statement-breakpoint

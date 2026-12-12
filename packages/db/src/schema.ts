@@ -157,7 +157,7 @@ export const contact = pgTable('contact', {
   roleAddress: boolean('role_address').notNull().default(false),
   name: text('name'),
   title: text('title'),
-  consentBasis: consentBasis('consent_basis').notNull().default('legitimate_interest'),
+  consentBasis: consentBasis('consent_basis').notNull(),
   status: contactStatus('status').notNull().default('active'),
 });
 
