@@ -18,9 +18,6 @@ export function SidebarNav() {
           <Link
             key={item.key}
             href={item.href}
-            // Prefetch responses re-issue the session cookie via the proxy; one in flight during
-            // sign-out can resurrect the session after the deletion.
-            prefetch={false}
             aria-current={active ? 'page' : undefined}
             className={cn(
               'rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100',
