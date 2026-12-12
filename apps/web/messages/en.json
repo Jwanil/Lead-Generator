@@ -36,6 +36,7 @@
   "System": {
     "title": "System health",
     "refreshed": "Updated {at}",
+    "timeZone": "Times in {zone}",
     "queues": {
       "title": "Queues",
       "description": "Jobs per BullMQ queue.",
@@ -49,7 +50,7 @@
     },
     "apiUsage": {
       "title": "API usage today",
-      "description": "Since local midnight, per provider.",
+      "description": "Since midnight ({zone}), per provider.",
       "empty": "No API calls yet",
       "error": "Could not read API usage. Is Postgres running?",
       "provider": "Provider",
@@ -67,7 +68,8 @@
       "none": "No backup yet",
       "stale": "Older than 36 hours",
       "ok": "Up to date",
-      "file": "{file} ({size})"
+      "file": "{file} ({size})",
+      "dir": "Saved in {dir}"
     },
     "heartbeat": {
       "title": "Worker heartbeat",

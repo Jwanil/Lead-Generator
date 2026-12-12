@@ -1,4 +1,4 @@
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getTimeZone, getTranslations } from 'next-intl/server';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@leadgen/ui';
 import { getSystemHealth } from '@/server/system-health';
 import { systemHealthDeps } from '@/server/runtime';
@@ -24,20 +24,32 @@ function formatBytes(bytes: number): string {
 }
 
 export default async function SystemPage() {
-  const [t, format, health] = await Promise.all([
+  const [t, format, timeZone, health] = await Promise.all([
     getTranslations('System'),
     getFormatter(),
+    getTimeZone(),
     getSystemHealth(systemHealthDeps()),
   ]);
+  // In the server's zone (next-intl timeZone), with its short label, e.g. "GMT+5:30".
   const dt = (iso: string) =>
-    format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
+    format.dateTime(new Date(iso), {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    });
   const { heartbeat, backup } = health;
 
   return (
     <>
       <div className="mb-6 flex items-baseline justify-between">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <p className="text-sm text-slate-600">{t('refreshed', { at: dt(health.generatedAt) })}</p>
+        <div className="text-right text-sm text-slate-600">
+          <p>{t('refreshed', { at: dt(health.generatedAt) })}</p>
+          <p>{t('timeZone', { zone: timeZone })}</p>
+        </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="lg:col-span-2">
@@ -86,7 +98,7 @@ export default async function SystemPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t('apiUsage.title')}</CardTitle>
-            <CardDescription>{t('apiUsage.description')}</CardDescription>
+            <CardDescription>{t('apiUsage.description', { zone: timeZone })}</CardDescription>
           </CardHeader>
           <CardContent>
             {health.apiUsageError ? (
@@ -137,7 +149,7 @@ export default async function SystemPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             {backup.at === null ? (
-              <Status tone="muted">{t('backup.none')}</Status>
+              <Status tone="warn">{t('backup.none')}</Status>
             ) : (
               <>
                 <Status tone={backup.stale ? 'warn' : 'ok'}>
@@ -150,6 +162,11 @@ export default async function SystemPage() {
                     size: formatBytes(backup.bytes ?? 0),
                   })}
                 </p>
+                {backup.dir ? (
+                  <p className="text-sm break-all text-slate-600">
+                    {t('backup.dir', { dir: backup.dir })}
+                  </p>
+                ) : null}
               </>
             )}
           </CardContent>

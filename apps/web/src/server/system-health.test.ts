@@ -25,7 +25,7 @@ describe('getSystemHealth', () => {
     expect(h.apiUsage).toEqual([]);
     expect(h.apiUsageError).toBe(false);
     expect(h.mailbox.configured).toBe(false);
-    expect(h.backup).toEqual({ at: null, file: null, bytes: null, stale: false });
+    expect(h.backup).toEqual({ at: null, file: null, bytes: null, dir: null, stale: false });
     expect(h.heartbeat).toEqual({ at: null, stale: true });
   });
 
@@ -41,7 +41,17 @@ describe('getSystemHealth', () => {
     const readFile = vi.fn(async () => JSON.stringify({ at, file: 'b.sql.gz', bytes: 10 }));
     const h = await getSystemHealth(makeDeps({ readFile }));
     expect(readFile).toHaveBeenCalledWith('/data/backups/last-backup.json');
-    expect(h.backup).toEqual({ at, file: 'b.sql.gz', bytes: 10, stale: true });
+    expect(h.backup).toEqual({ at, file: 'b.sql.gz', bytes: 10, dir: null, stale: true });
+  });
+
+  it('reports the backup directory, which may be outside DATA_DIR', async () => {
+    const at = new Date(NOW.getTime() - 3_600_000).toISOString();
+    const readFile = vi.fn(async () =>
+      JSON.stringify({ at, file: 'b.dump.enc', bytes: 10, dir: '/Volumes/Backup/leadgen' }),
+    );
+    const h = await getSystemHealth(makeDeps({ readFile }));
+    expect(readFile).toHaveBeenCalledWith('/data/backups/last-backup.json');
+    expect(h.backup.dir).toBe('/Volumes/Backup/leadgen');
   });
 
   it('treats a recent backup as fresh', async () => {

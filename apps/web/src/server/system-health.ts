@@ -42,6 +42,8 @@ export interface BackupStatus {
   at: string | null;
   file: string | null;
   bytes: number | null;
+  /** Absolute directory the backup was written to (BACKUP_DIR); null if not recorded. */
+  dir: string | null;
   stale: boolean;
 }
 
@@ -60,7 +62,7 @@ export interface SystemHealth {
 
 const ZERO: QueueCounts = { waiting: 0, active: 0, failed: 0, delayed: 0 };
 
-/** Midnight at the start of today in the server's local time zone. */
+/** Midnight at the start of today in the server's time zone (TZ; start.sh sets the host's). */
 export function localMidnight(now: Date): Date {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
@@ -103,12 +105,18 @@ async function readHeartbeat(deps: SystemHealthDeps, now: Date): Promise<Heartbe
   }
 }
 
+/** scripts/backup.sh writes it here whatever BACKUP_DIR is; `dir` says where the backup went. */
 async function readBackup(deps: SystemHealthDeps, now: Date): Promise<BackupStatus> {
-  const none: BackupStatus = { at: null, file: null, bytes: null, stale: false };
+  const none: BackupStatus = { at: null, file: null, bytes: null, dir: null, stale: false };
   try {
     const raw = await deps.readFile(join(deps.dataDir, 'backups', 'last-backup.json'));
     if (raw === null) return none;
-    const parsed = JSON.parse(raw) as { at?: unknown; file?: unknown; bytes?: unknown };
+    const parsed = JSON.parse(raw) as {
+      at?: unknown;
+      file?: unknown;
+      bytes?: unknown;
+      dir?: unknown;
+    };
     const at = parseIso(parsed.at);
     if (!at || typeof parsed.file !== 'string' || typeof parsed.bytes !== 'number') {
       throw new Error('last-backup.json does not match { at, file, bytes }');
@@ -117,6 +125,7 @@ async function readBackup(deps: SystemHealthDeps, now: Date): Promise<BackupStat
       at: at.toISOString(),
       file: parsed.file,
       bytes: parsed.bytes,
+      dir: typeof parsed.dir === 'string' ? parsed.dir : null,
       stale: now.getTime() - at.getTime() > BACKUP_STALE_MS,
     };
   } catch (err) {
