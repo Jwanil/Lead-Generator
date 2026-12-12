@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// proxy.ts builds NextAuth at import time and its matcher must stay a static literal for Next,
-// so read the literal from the source instead of importing the module. Next compiles the
-// matcher with path-to-regexp, which anchors it at both ends.
+// Next requires the matcher to be a static literal (it analyses proxy.ts at build time), so read
+// the literal from the source text instead of importing `config`: that also fails if it stops
+// being a literal. Next compiles the matcher with path-to-regexp, which anchors it at both ends.
 const source = readFileSync(new URL('./proxy.ts', import.meta.url), 'utf8');
 const literal = /matcher:\s*\[\s*'((?:[^'\\]|\\.)*)'/.exec(source)?.[1];
 if (!literal) throw new Error('matcher literal not found in proxy.ts');
