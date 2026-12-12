@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  CI: 'true'
+  # Local-only test services (service containers below). No secrets, no live API calls.
+  DATABASE_URL: postgres://leadgen:leadgen@127.0.0.1:5432/leadgen
+  DATABASE_URL_TEST: postgres://leadgen:leadgen@127.0.0.1:5432/leadgen_test
+  REDIS_URL: redis://127.0.0.1:6379
+  BACKUP_PASSPHRASE: ci-only-backup-passphrase
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # POSTGRES_USER is a superuser, so tests may CREATE DATABASE (backup tests do).
+          POSTGRES_USER: leadgen
+          POSTGRES_PASSWORD: leadgen
+          POSTGRES_DB: leadgen
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U leadgen"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 127.0.0.1:6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # The backup tests need pg_dump/pg_restore of the SAME major as the postgres:16 server.
+      # The runner's default client major can change with the image, so install 16 explicitly
+      # from the PGDG apt repo (apt.postgresql.org.sh ships on GitHub-hosted runners).
+      - name: Install PostgreSQL 16 client tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          pg_dump --version
+          pg_restore --version
+          openssl version
+
+      - name: Create test database
+        run: PGPASSWORD=leadgen psql -h 127.0.0.1 -U leadgen -d leadgen -c 'CREATE DATABASE leadgen_test'
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm format:check
+
+      - run: pnpm lint
+
+      - run: pnpm typecheck
+
+      # App database (used by the e2e web server) and the test database.
+      - run: pnpm db:migrate
+
+      - run: pnpm db:migrate
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
+
+      - run: pnpm test
+
+      - run: pnpm build
+
+      - name: Install Playwright chromium
+        run: pnpm --filter @leadgen/web exec playwright install --with-deps chromium
+
+      - run: pnpm test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: ignore
