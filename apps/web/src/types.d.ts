@@ -5,7 +5,8 @@ declare module 'next-auth' {
     role?: Role;
   }
   interface Session {
-    user: { role: Role } & import('next-auth').DefaultSession['user'];
+    /** `id` is the app_user uuid. */
+    user: { id: string; role: Role } & import('next-auth').DefaultSession['user'];
   }
 }
 

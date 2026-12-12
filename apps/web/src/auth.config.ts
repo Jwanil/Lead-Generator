@@ -10,12 +10,17 @@ export const authConfig = {
     authorized({ auth }) {
       return !!auth?.user;
     },
+    // `user` is set only at sign-in: its id is the app_user uuid.
     jwt({ token, user }) {
+      if (user?.id) token.sub = user.id;
       if (user?.role) token.role = user.role;
       return token;
     },
     session({ session, token }) {
-      if (session.user && token.role) session.user.role = token.role as Role;
+      if (session.user) {
+        if (token.sub) session.user.id = token.sub;
+        if (token.role) session.user.role = token.role as Role;
+      }
       return session;
     },
   },
