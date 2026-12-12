@@ -12,6 +12,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "backup": "bash scripts/backup.sh",
+    "restore": "bash scripts/restore.sh",
     "db:generate": "pnpm --filter @leadgen/db db:generate",
     "db:migrate": "pnpm --filter @leadgen/db db:migrate",
     "db:seed": "pnpm --filter @leadgen/db db:seed",
