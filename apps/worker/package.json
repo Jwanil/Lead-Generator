@@ -1,0 +1,22 @@
+{
+  "name": "@leadgen/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env.local src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env.local src/main.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@leadgen/integrations": "workspace:*",
+    "bullmq": "6.7.14",
+    "ioredis": "6.1.1",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}
