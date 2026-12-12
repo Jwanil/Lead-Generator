@@ -24,6 +24,17 @@ export const REDACT_PATHS = [
   '*.body',
   'headers.authorization',
   '*.headers.authorization',
+  // API keys and cookies sent as headers (bracket notation for hyphenated names).
+  'headers.cookie',
+  '*.headers.cookie',
+  'headers["set-cookie"]',
+  '*.headers["set-cookie"]',
+  'headers["x-goog-api-key"]',
+  '*.headers["x-goog-api-key"]',
+  'headers["x-api-key"]',
+  '*.headers["x-api-key"]',
+  'headers["x-subscription-token"]',
+  '*.headers["x-subscription-token"]',
 ];
 
 export interface LoggerOptions {
@@ -34,18 +45,27 @@ export interface LoggerOptions {
 }
 
 /**
- * JSON lines to `<dir>/<name>.log`; additionally pretty output on stdout when
- * NODE_ENV is `development` (or unset).
+ * What createLogger also writes to stdout: pretty lines in development (or NODE_ENV unset),
+ * JSON lines in production (so `docker compose logs web|worker` shows them), nothing in tests.
  */
+export function consoleMode(nodeEnv: string | undefined): 'pretty' | 'json' | 'none' {
+  if (nodeEnv === 'development' || nodeEnv === undefined) return 'pretty';
+  if (nodeEnv === 'production') return 'json';
+  return 'none';
+}
+
+/** JSON lines to `<dir>/<name>.log`, plus stdout as described in consoleMode. */
 export function createLogger(name: string, opts: LoggerOptions = {}): Logger {
   const dir = opts.dir ?? join(resolveDataDir(), 'logs');
   mkdirSync(dir, { recursive: true });
   const streams: { stream: DestinationStream }[] = [
     { stream: pino.destination({ dest: join(dir, `${name}.log`), sync: true }) },
   ];
-  const env = process.env.NODE_ENV;
-  if (env === 'development' || env === undefined) {
+  const mode = consoleMode(process.env.NODE_ENV);
+  if (mode === 'pretty') {
     streams.push({ stream: pretty({ colorize: true, sync: true }) });
+  } else if (mode === 'json') {
+    streams.push({ stream: pino.destination({ dest: 1, sync: true }) });
   }
   return pino(
     {
