@@ -48,16 +48,32 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "activity_lead_id_idx": {
+          "name": "activity_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "activity_lead_id_lead_id_fk": {
           "name": "activity_lead_id_lead_id_fk",
           "tableFrom": "activity",
-          "columnsFrom": ["lead_id"],
           "tableTo": "lead",
+          "columnsFrom": ["lead_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -199,16 +215,32 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "audit_company_id_idx": {
+          "name": "audit_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "audit_company_id_company_id_fk": {
           "name": "audit_company_id_company_id_fk",
           "tableFrom": "audit",
-          "columnsFrom": ["company_id"],
           "tableTo": "company",
+          "columnsFrom": ["company_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -305,11 +337,11 @@
         "campaign_created_by_app_user_id_fk": {
           "name": "campaign_created_by_app_user_id_fk",
           "tableFrom": "campaign",
-          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
+          "columnsFrom": ["created_by"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -462,15 +494,15 @@
           "columns": [
             {
               "expression": "\"name\" gin_trgm_ops",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -478,8 +510,8 @@
       "uniqueConstraints": {
         "company_place_id_unique": {
           "name": "company_place_id_unique",
-          "columns": ["place_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["place_id"]
         }
       },
       "policies": {},
@@ -550,16 +582,32 @@
           "default": "'active'"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "contact_company_id_idx": {
+          "name": "contact_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "contact_company_id_company_id_fk": {
           "name": "contact_company_id_company_id_fk",
           "tableFrom": "contact",
-          "columnsFrom": ["company_id"],
           "tableTo": "company",
+          "columnsFrom": ["company_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -669,11 +717,11 @@
         "country_policy_reviewed_by_app_user_id_fk": {
           "name": "country_policy_reviewed_by_app_user_id_fk",
           "tableFrom": "country_policy",
-          "columnsFrom": ["reviewed_by"],
           "tableTo": "app_user",
+          "columnsFrom": ["reviewed_by"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -783,34 +831,50 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "draft_lead_id_idx": {
+          "name": "draft_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "draft_lead_id_lead_id_fk": {
           "name": "draft_lead_id_lead_id_fk",
           "tableFrom": "draft",
-          "columnsFrom": ["lead_id"],
           "tableTo": "lead",
+          "columnsFrom": ["lead_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "draft_source_draft_id_draft_id_fk": {
           "name": "draft_source_draft_id_draft_id_fk",
           "tableFrom": "draft",
-          "columnsFrom": ["source_draft_id"],
           "tableTo": "draft",
+          "columnsFrom": ["source_draft_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "draft_reviewer_user_id_app_user_id_fk": {
           "name": "draft_reviewer_user_id_app_user_id_fk",
           "tableFrom": "draft",
-          "columnsFrom": ["reviewer_user_id"],
           "tableTo": "app_user",
+          "columnsFrom": ["reviewer_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -894,11 +958,11 @@
         "export_log_user_id_app_user_id_fk": {
           "name": "export_log_user_id_app_user_id_fk",
           "tableFrom": "export_log",
-          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -995,34 +1059,65 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "lead_company_id_idx": {
+          "name": "lead_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lead_campaign_id_idx": {
+          "name": "lead_campaign_id_idx",
+          "columns": [
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "lead_company_id_company_id_fk": {
           "name": "lead_company_id_company_id_fk",
           "tableFrom": "lead",
-          "columnsFrom": ["company_id"],
           "tableTo": "company",
+          "columnsFrom": ["company_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "lead_campaign_id_campaign_id_fk": {
           "name": "lead_campaign_id_campaign_id_fk",
           "tableFrom": "lead",
-          "columnsFrom": ["campaign_id"],
           "tableTo": "campaign",
+          "columnsFrom": ["campaign_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "lead_owner_user_id_app_user_id_fk": {
           "name": "lead_owner_user_id_app_user_id_fk",
           "tableFrom": "lead",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "app_user",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1129,25 +1224,41 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "message_lead_id_idx": {
+          "name": "message_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "message_lead_id_lead_id_fk": {
           "name": "message_lead_id_lead_id_fk",
           "tableFrom": "message",
-          "columnsFrom": ["lead_id"],
           "tableTo": "lead",
+          "columnsFrom": ["lead_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "message_contact_id_contact_id_fk": {
           "name": "message_contact_id_contact_id_fk",
           "tableFrom": "message",
-          "columnsFrom": ["contact_id"],
           "tableTo": "contact",
+          "columnsFrom": ["contact_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1200,16 +1311,32 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "need_signal_lead_id_idx": {
+          "name": "need_signal_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "need_signal_lead_id_lead_id_fk": {
           "name": "need_signal_lead_id_lead_id_fk",
           "tableFrom": "need_signal",
-          "columnsFrom": ["lead_id"],
           "tableTo": "lead",
+          "columnsFrom": ["lead_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1273,16 +1400,32 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "score_event_lead_id_idx": {
+          "name": "score_event_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "score_event_lead_id_lead_id_fk": {
           "name": "score_event_lead_id_lead_id_fk",
           "tableFrom": "score_event",
-          "columnsFrom": ["lead_id"],
           "tableTo": "lead",
+          "columnsFrom": ["lead_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1329,12 +1472,56 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "suppression_email_idx": {
+          "name": "suppression_email_idx",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "suppression_domain_idx": {
+          "name": "suppression_domain_idx",
+          "columns": [
+            {
+              "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "suppression_email_or_domain": {
+          "name": "suppression_email_or_domain",
+          "value": "\"suppression\".\"email\" IS NOT NULL OR \"suppression\".\"domain\" IS NOT NULL"
+        },
+        "suppression_email_lower": {
+          "name": "suppression_email_lower",
+          "value": "\"suppression\".\"email\" = lower(\"suppression\".\"email\")"
+        },
+        "suppression_domain_lower": {
+          "name": "suppression_domain_lower",
+          "value": "\"suppression\".\"domain\" = lower(\"suppression\".\"domain\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.app_user": {
@@ -1368,8 +1555,8 @@
       "uniqueConstraints": {
         "app_user_email_unique": {
           "name": "app_user_email_unique",
-          "columns": ["email"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["email"]
         }
       },
       "policies": {},

@@ -207,7 +207,10 @@ CREATE TABLE "suppression" (
 	"email" text,
 	"domain" text,
 	"reason" "suppression_reason" NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "suppression_email_or_domain" CHECK ("suppression"."email" IS NOT NULL OR "suppression"."domain" IS NOT NULL),
+	CONSTRAINT "suppression_email_lower" CHECK ("suppression"."email" = lower("suppression"."email")),
+	CONSTRAINT "suppression_domain_lower" CHECK ("suppression"."domain" = lower("suppression"."domain"))
 );
 --> statement-breakpoint
 CREATE TABLE "app_user" (
@@ -221,10 +224,10 @@ ALTER TABLE "activity" ADD CONSTRAINT "activity_lead_id_lead_id_fk" FOREIGN KEY 
 ALTER TABLE "audit" ADD CONSTRAINT "audit_company_id_company_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."company"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "campaign" ADD CONSTRAINT "campaign_created_by_app_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."app_user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "contact" ADD CONSTRAINT "contact_company_id_company_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."company"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "country_policy" ADD CONSTRAINT "country_policy_reviewed_by_app_user_id_fk" FOREIGN KEY ("reviewed_by") REFERENCES "public"."app_user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "country_policy" ADD CONSTRAINT "country_policy_reviewed_by_app_user_id_fk" FOREIGN KEY ("reviewed_by") REFERENCES "public"."app_user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "draft" ADD CONSTRAINT "draft_lead_id_lead_id_fk" FOREIGN KEY ("lead_id") REFERENCES "public"."lead"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "draft" ADD CONSTRAINT "draft_source_draft_id_draft_id_fk" FOREIGN KEY ("source_draft_id") REFERENCES "public"."draft"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "draft" ADD CONSTRAINT "draft_reviewer_user_id_app_user_id_fk" FOREIGN KEY ("reviewer_user_id") REFERENCES "public"."app_user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "draft" ADD CONSTRAINT "draft_reviewer_user_id_app_user_id_fk" FOREIGN KEY ("reviewer_user_id") REFERENCES "public"."app_user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "export_log" ADD CONSTRAINT "export_log_user_id_app_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."app_user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "lead" ADD CONSTRAINT "lead_company_id_company_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."company"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "lead" ADD CONSTRAINT "lead_campaign_id_campaign_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaign"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -233,4 +236,15 @@ ALTER TABLE "message" ADD CONSTRAINT "message_lead_id_lead_id_fk" FOREIGN KEY ("
 ALTER TABLE "message" ADD CONSTRAINT "message_contact_id_contact_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contact"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "need_signal" ADD CONSTRAINT "need_signal_lead_id_lead_id_fk" FOREIGN KEY ("lead_id") REFERENCES "public"."lead"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "score_event" ADD CONSTRAINT "score_event_lead_id_lead_id_fk" FOREIGN KEY ("lead_id") REFERENCES "public"."lead"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "company_name_trgm_idx" ON "company" USING gin ("name" gin_trgm_ops);
+CREATE INDEX "activity_lead_id_idx" ON "activity" USING btree ("lead_id");--> statement-breakpoint
+CREATE INDEX "audit_company_id_idx" ON "audit" USING btree ("company_id");--> statement-breakpoint
+CREATE INDEX "company_name_trgm_idx" ON "company" USING gin ("name" gin_trgm_ops);--> statement-breakpoint
+CREATE INDEX "contact_company_id_idx" ON "contact" USING btree ("company_id");--> statement-breakpoint
+CREATE INDEX "draft_lead_id_idx" ON "draft" USING btree ("lead_id");--> statement-breakpoint
+CREATE INDEX "lead_company_id_idx" ON "lead" USING btree ("company_id");--> statement-breakpoint
+CREATE INDEX "lead_campaign_id_idx" ON "lead" USING btree ("campaign_id");--> statement-breakpoint
+CREATE INDEX "message_lead_id_idx" ON "message" USING btree ("lead_id");--> statement-breakpoint
+CREATE INDEX "need_signal_lead_id_idx" ON "need_signal" USING btree ("lead_id");--> statement-breakpoint
+CREATE INDEX "score_event_lead_id_idx" ON "score_event" USING btree ("lead_id");--> statement-breakpoint
+CREATE INDEX "suppression_email_idx" ON "suppression" USING btree ("email");--> statement-breakpoint
+CREATE INDEX "suppression_domain_idx" ON "suppression" USING btree ("domain");

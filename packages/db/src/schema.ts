@@ -3,6 +3,7 @@ import {
   type AnyPgColumn,
   boolean,
   char,
+  check,
   doublePrecision,
   index,
   integer,
@@ -148,112 +149,140 @@ export const company = pgTable(
   (t) => [index('company_name_trgm_idx').using('gin', sql`${t.name} gin_trgm_ops`)],
 );
 
-export const contact = pgTable('contact', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  companyId: uuid('company_id')
-    .notNull()
-    .references(() => company.id, { onDelete: 'cascade' }),
-  email: text('email').notNull(),
-  emailSourceUrl: text('email_source_url'),
-  roleAddress: boolean('role_address').notNull().default(false),
-  name: text('name'),
-  title: text('title'),
-  consentBasis: consentBasis('consent_basis').notNull(),
-  status: contactStatus('status').notNull().default('active'),
-});
+export const contact = pgTable(
+  'contact',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    emailSourceUrl: text('email_source_url'),
+    roleAddress: boolean('role_address').notNull().default(false),
+    name: text('name'),
+    title: text('title'),
+    consentBasis: consentBasis('consent_basis').notNull(),
+    status: contactStatus('status').notNull().default('active'),
+  },
+  (t) => [index('contact_company_id_idx').on(t.companyId)],
+);
 
-export const lead = pgTable('lead', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  companyId: uuid('company_id')
-    .notNull()
-    .references(() => company.id, { onDelete: 'cascade' }),
-  campaignId: uuid('campaign_id').references(() => campaign.id, { onDelete: 'set null' }),
-  stage: leadStage('stage').notNull().default('new'),
-  ownerUserId: uuid('owner_user_id').references(() => user.id, { onDelete: 'set null' }),
-  fitScore: integer('fit_score'),
-  engagementScore: integer('engagement_score'),
-  conversionScore: integer('conversion_score'),
-  grade: char('grade', { length: 1 }),
-  scoreExplanation: jsonb('score_explanation'),
-  nextActionAt: timestamp('next_action_at', { withTimezone: true }),
-  createdAt: createdAt(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const lead = pgTable(
+  'lead',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    campaignId: uuid('campaign_id').references(() => campaign.id, { onDelete: 'set null' }),
+    stage: leadStage('stage').notNull().default('new'),
+    ownerUserId: uuid('owner_user_id').references(() => user.id, { onDelete: 'set null' }),
+    fitScore: integer('fit_score'),
+    engagementScore: integer('engagement_score'),
+    conversionScore: integer('conversion_score'),
+    grade: char('grade', { length: 1 }),
+    scoreExplanation: jsonb('score_explanation'),
+    nextActionAt: timestamp('next_action_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('lead_company_id_idx').on(t.companyId),
+    index('lead_campaign_id_idx').on(t.campaignId),
+  ],
+);
 
-export const audit = pgTable('audit', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  companyId: uuid('company_id')
-    .notNull()
-    .references(() => company.id, { onDelete: 'cascade' }),
-  runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
-  url: text('url').notNull(),
-  lighthouse: jsonb('lighthouse'),
-  https: boolean('https'),
-  mobileOk: boolean('mobile_ok'),
-  tech: jsonb('tech'),
-  widgets: jsonb('widgets'),
-  emailsFound: text('emails_found')
-    .array()
-    .notNull()
-    .default(sql`'{}'::text[]`),
-  screenshotKey: text('screenshot_key'),
-  raw: jsonb('raw'),
-});
+export const audit = pgTable(
+  'audit',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
+    url: text('url').notNull(),
+    lighthouse: jsonb('lighthouse'),
+    https: boolean('https'),
+    mobileOk: boolean('mobile_ok'),
+    tech: jsonb('tech'),
+    widgets: jsonb('widgets'),
+    emailsFound: text('emails_found')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    screenshotKey: text('screenshot_key'),
+    raw: jsonb('raw'),
+  },
+  (t) => [index('audit_company_id_idx').on(t.companyId)],
+);
 
-export const needSignal = pgTable('need_signal', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  leadId: uuid('lead_id')
-    .notNull()
-    .references(() => lead.id, { onDelete: 'cascade' }),
-  service: needService('service').notNull(),
-  evidence: text('evidence').notNull(),
-  confidence: real('confidence').notNull(),
-  source: needSource('source').notNull(),
-});
+export const needSignal = pgTable(
+  'need_signal',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    leadId: uuid('lead_id')
+      .notNull()
+      .references(() => lead.id, { onDelete: 'cascade' }),
+    service: needService('service').notNull(),
+    evidence: text('evidence').notNull(),
+    confidence: real('confidence').notNull(),
+    source: needSource('source').notNull(),
+  },
+  (t) => [index('need_signal_lead_id_idx').on(t.leadId)],
+);
 
-export const draft = pgTable('draft', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  leadId: uuid('lead_id')
-    .notNull()
-    .references(() => lead.id, { onDelete: 'cascade' }),
-  kind: draftKind('kind').notNull(),
-  language: text('language').notNull().default('en'),
-  // Set when a draft is a translation of another draft (later phase).
-  sourceDraftId: uuid('source_draft_id').references((): AnyPgColumn => draft.id, {
-    onDelete: 'set null',
-  }),
-  subject: text('subject').notNull(),
-  body: text('body').notNull(),
-  model: text('model'),
-  provider: text('provider'),
-  promptVersion: text('prompt_version'),
-  status: draftStatus('status').notNull().default('pending_approval'),
-  reviewerUserId: uuid('reviewer_user_id').references(() => user.id, { onDelete: 'set null' }),
-  reviewNote: text('review_note'),
-  createdAt: createdAt(),
-  approvedAt: timestamp('approved_at', { withTimezone: true }),
-});
+export const draft = pgTable(
+  'draft',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    leadId: uuid('lead_id')
+      .notNull()
+      .references(() => lead.id, { onDelete: 'cascade' }),
+    kind: draftKind('kind').notNull(),
+    language: text('language').notNull().default('en'),
+    // Set when a draft is a translation of another draft (later phase).
+    sourceDraftId: uuid('source_draft_id').references((): AnyPgColumn => draft.id, {
+      onDelete: 'set null',
+    }),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    model: text('model'),
+    provider: text('provider'),
+    promptVersion: text('prompt_version'),
+    status: draftStatus('status').notNull().default('pending_approval'),
+    // RESTRICT, not SET NULL: deleting a reviewer must not erase who approved a draft.
+    reviewerUserId: uuid('reviewer_user_id').references(() => user.id, { onDelete: 'restrict' }),
+    reviewNote: text('review_note'),
+    createdAt: createdAt(),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+  },
+  (t) => [index('draft_lead_id_idx').on(t.leadId)],
+);
 
-export const message = pgTable('message', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  leadId: uuid('lead_id')
-    .notNull()
-    .references(() => lead.id, { onDelete: 'cascade' }),
-  contactId: uuid('contact_id').references(() => contact.id, { onDelete: 'set null' }),
-  direction: messageDirection('direction').notNull(),
-  providerMsgId: text('provider_msg_id'),
-  threadId: text('thread_id'),
-  subject: text('subject'),
-  bodyText: text('body_text'),
-  language: text('language').notNull().default('en'),
-  detectedLanguage: text('detected_language'),
-  // Filled only when translation is enabled.
-  translationEn: text('translation_en'),
-  promptVersion: text('prompt_version'),
-  sentAt: timestamp('sent_at', { withTimezone: true }),
-  receivedAt: timestamp('received_at', { withTimezone: true }),
-  classification: jsonb('classification'),
-});
+export const message = pgTable(
+  'message',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    leadId: uuid('lead_id')
+      .notNull()
+      .references(() => lead.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id').references(() => contact.id, { onDelete: 'set null' }),
+    direction: messageDirection('direction').notNull(),
+    providerMsgId: text('provider_msg_id'),
+    threadId: text('thread_id'),
+    subject: text('subject'),
+    bodyText: text('body_text'),
+    language: text('language').notNull().default('en'),
+    detectedLanguage: text('detected_language'),
+    // Filled only when translation is enabled.
+    translationEn: text('translation_en'),
+    promptVersion: text('prompt_version'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    classification: jsonb('classification'),
+  },
+  (t) => [index('message_lead_id_idx').on(t.leadId)],
+);
 
 export const countryPolicy = pgTable('country_policy', {
   country: char('country', { length: 2 }).primaryKey(),
@@ -271,42 +300,62 @@ export const countryPolicy = pgTable('country_policy', {
     .default(sql`'{}'::int[]`),
   sendWindowLocal: text('send_window_local'),
   dailyCap: integer('daily_cap'),
-  reviewedBy: uuid('reviewed_by').references(() => user.id, { onDelete: 'set null' }),
+  // RESTRICT, not SET NULL: the legal sign-off must keep naming its reviewer.
+  reviewedBy: uuid('reviewed_by').references(() => user.id, { onDelete: 'restrict' }),
   reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
 });
 
-// Append-only: a trigger (see migrations) rejects UPDATE and DELETE.
-export const suppression = pgTable('suppression', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  email: text('email'),
-  domain: text('domain'),
-  reason: suppressionReason('reason').notNull(),
-  createdAt: createdAt(),
-});
+// Append-only: a trigger (see migrations) rejects UPDATE, DELETE and TRUNCATE.
+// Every row names an email or a domain, stored lower-case so lookups can use the indexes.
+export const suppression = pgTable(
+  'suppression',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    email: text('email'),
+    domain: text('domain'),
+    reason: suppressionReason('reason').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('suppression_email_or_domain', sql`${t.email} IS NOT NULL OR ${t.domain} IS NOT NULL`),
+    check('suppression_email_lower', sql`${t.email} = lower(${t.email})`),
+    check('suppression_domain_lower', sql`${t.domain} = lower(${t.domain})`),
+    index('suppression_email_idx').on(t.email),
+    index('suppression_domain_idx').on(t.domain),
+  ],
+);
 
-export const activity = pgTable('activity', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  leadId: uuid('lead_id')
-    .notNull()
-    .references(() => lead.id, { onDelete: 'cascade' }),
-  actor: activityActor('actor').notNull(),
-  type: text('type').notNull(),
-  payload: jsonb('payload'),
-  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const activity = pgTable(
+  'activity',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    leadId: uuid('lead_id')
+      .notNull()
+      .references(() => lead.id, { onDelete: 'cascade' }),
+    actor: activityActor('actor').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('activity_lead_id_idx').on(t.leadId)],
+);
 
-export const scoreEvent = pgTable('score_event', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  leadId: uuid('lead_id')
-    .notNull()
-    .references(() => lead.id, { onDelete: 'cascade' }),
-  fit: integer('fit'),
-  engagement: integer('engagement'),
-  conversion: integer('conversion'),
-  grade: char('grade', { length: 1 }),
-  reasons: jsonb('reasons'),
-  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const scoreEvent = pgTable(
+  'score_event',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    leadId: uuid('lead_id')
+      .notNull()
+      .references(() => lead.id, { onDelete: 'cascade' }),
+    fit: integer('fit'),
+    engagement: integer('engagement'),
+    conversion: integer('conversion'),
+    grade: char('grade', { length: 1 }),
+    reasons: jsonb('reasons'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('score_event_lead_id_idx').on(t.leadId)],
+);
 
 export const apiUsage = pgTable('api_usage', {
   id: uuid('id').primaryKey().defaultRandom(),

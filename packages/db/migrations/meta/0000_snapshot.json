@@ -48,7 +48,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "activity_lead_id_idx": {
+          "name": "activity_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "activity_lead_id_lead_id_fk": {
           "name": "activity_lead_id_lead_id_fk",
@@ -199,7 +215,23 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "audit_company_id_idx": {
+          "name": "audit_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "audit_company_id_company_id_fk": {
           "name": "audit_company_id_company_id_fk",
@@ -550,7 +582,23 @@
           "default": "'active'"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "contact_company_id_idx": {
+          "name": "contact_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "contact_company_id_company_id_fk": {
           "name": "contact_company_id_company_id_fk",
@@ -672,7 +720,7 @@
           "tableTo": "app_user",
           "columnsFrom": ["reviewed_by"],
           "columnsTo": ["id"],
-          "onDelete": "set null",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -783,7 +831,23 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "draft_lead_id_idx": {
+          "name": "draft_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "draft_lead_id_lead_id_fk": {
           "name": "draft_lead_id_lead_id_fk",
@@ -809,7 +873,7 @@
           "tableTo": "app_user",
           "columnsFrom": ["reviewer_user_id"],
           "columnsTo": ["id"],
-          "onDelete": "set null",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -995,7 +1059,38 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "lead_company_id_idx": {
+          "name": "lead_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lead_campaign_id_idx": {
+          "name": "lead_campaign_id_idx",
+          "columns": [
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "lead_company_id_company_id_fk": {
           "name": "lead_company_id_company_id_fk",
@@ -1129,7 +1224,23 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "message_lead_id_idx": {
+          "name": "message_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "message_lead_id_lead_id_fk": {
           "name": "message_lead_id_lead_id_fk",
@@ -1200,7 +1311,23 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "need_signal_lead_id_idx": {
+          "name": "need_signal_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "need_signal_lead_id_lead_id_fk": {
           "name": "need_signal_lead_id_lead_id_fk",
@@ -1273,7 +1400,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "score_event_lead_id_idx": {
+          "name": "score_event_lead_id_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "score_event_lead_id_lead_id_fk": {
           "name": "score_event_lead_id_lead_id_fk",
@@ -1329,12 +1472,56 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "suppression_email_idx": {
+          "name": "suppression_email_idx",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "suppression_domain_idx": {
+          "name": "suppression_domain_idx",
+          "columns": [
+            {
+              "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "suppression_email_or_domain": {
+          "name": "suppression_email_or_domain",
+          "value": "\"suppression\".\"email\" IS NOT NULL OR \"suppression\".\"domain\" IS NOT NULL"
+        },
+        "suppression_email_lower": {
+          "name": "suppression_email_lower",
+          "value": "\"suppression\".\"email\" = lower(\"suppression\".\"email\")"
+        },
+        "suppression_domain_lower": {
+          "name": "suppression_domain_lower",
+          "value": "\"suppression\".\"domain\" = lower(\"suppression\".\"domain\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.app_user": {
