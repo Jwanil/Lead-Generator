@@ -1,8 +1,7 @@
 import { Worker } from 'bullmq';
 import { createLogger, createRedisConnection, getQueue } from '@leadgen/integrations';
 import { createSystemProcessor } from './processors/system';
-
-const HEARTBEAT_EVERY_MS = 60_000;
+import { JOB_RETENTION, scheduleHeartbeat } from './schedule';
 
 // DATABASE_URL is documented in .env.example but not used until a processor needs the DB.
 const redisUrl = process.env.REDIS_URL ?? 'redis://127.0.0.1:6379';
@@ -13,11 +12,12 @@ const workerConnection = createRedisConnection(redisUrl);
 const queue = getQueue('system', connection);
 const worker = new Worker('system', createSystemProcessor({ redis: connection, logger }), {
   connection: workerConnection,
+  ...JOB_RETENTION,
 });
 worker.on('failed', (job, err) => logger.error({ job: job?.name, err }, 'job failed'));
 worker.on('error', (err) => logger.error({ err }, 'worker error'));
 
-await queue.upsertJobScheduler('heartbeat', { every: HEARTBEAT_EVERY_MS }, { name: 'heartbeat' });
+await scheduleHeartbeat(queue);
 logger.info({ redisUrl: redisUrl.replace(/\/\/[^@]*@/, '//') }, 'worker started');
 
 let stopping = false;
