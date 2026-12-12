@@ -4,14 +4,26 @@ import pino, { type DestinationStream, type Logger } from 'pino';
 import pretty from 'pino-pretty';
 import { resolveDataDir } from './paths';
 
+// pino's `*` matches exactly one level, so every depth is listed explicitly.
 export const REDACT_PATHS = [
+  'apiKey',
   '*.apiKey',
+  '*.*.apiKey',
+  'token',
   '*.token',
+  '*.*.token',
+  'password',
   '*.password',
+  '*.*.password',
+  'authorization',
   '*.authorization',
+  '*.*.authorization',
+  'body_text',
   '*.body_text',
+  'body',
   '*.body',
   'headers.authorization',
+  '*.headers.authorization',
 ];
 
 export interface LoggerOptions {

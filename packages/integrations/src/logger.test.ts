@@ -15,7 +15,20 @@ describe('createLogger', () => {
     const log = createLogger('t', { dir, level: 'debug' });
     log.info(
       {
-        req: { apiKey: 'SECRET-KEY', token: 'SECRET-TOKEN', password: 'SECRET-PW', ok: 'visible' },
+        apiKey: 'SECRET-TOP-KEY',
+        token: 'SECRET-TOP-TOKEN',
+        password: 'SECRET-TOP-PW',
+        authorization: 'SECRET-TOP-AUTH',
+        body: 'SECRET-TOP-BODY',
+        body_text: 'SECRET-TOP-BODY-TEXT',
+        visible_top: 'visible',
+        req: {
+          apiKey: 'SECRET-KEY',
+          token: 'SECRET-TOKEN',
+          password: 'SECRET-PW',
+          ok: 'visible',
+          headers: { authorization: 'SECRET-REQ-HEADER', accept: 'visible-accept' },
+        },
         mail: { body_text: 'SECRET-BODY-TEXT', body: 'SECRET-BODY', authorization: 'SECRET-AUTH' },
         headers: { authorization: 'SECRET-HEADER' },
       },
@@ -23,10 +36,17 @@ describe('createLogger', () => {
     );
     const out = readFileSync(join(dir, 't.log'), 'utf8');
     expect(out).not.toContain('SECRET');
-    const line = JSON.parse(out.trim()) as { msg: string; req: { ok: string }; name: string };
+    const line = JSON.parse(out.trim()) as {
+      msg: string;
+      name: string;
+      visible_top: string;
+      req: { ok: string; headers: { accept: string } };
+    };
     expect(line.msg).toBe('hello');
     expect(line.name).toBe('t');
+    expect(line.visible_top).toBe('visible');
     expect(line.req.ok).toBe('visible');
+    expect(line.req.headers.accept).toBe('visible-accept');
   });
 
   it('respects the level option', () => {
