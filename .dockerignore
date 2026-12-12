@@ -1,0 +1,19 @@
+# Never bake secrets, local state or build output into the image.
+.git
+.superpowers
+.turbo
+node_modules
+**/node_modules
+.next
+**/.next
+dist
+coverage
+data
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+playwright-report
+test-results
+docs
+*.md
