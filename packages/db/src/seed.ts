@@ -2,13 +2,15 @@ import { pathToFileURL } from 'node:url';
 import { and, eq, inArray } from 'drizzle-orm';
 import { toE164 } from '@leadgen/core';
 import { createDb, type Db } from './client';
-import { campaign, company, countryPolicy, lead, user } from './schema';
+import { findUserByEmail, seedReference } from './reference';
+import { campaign, company, lead } from './schema';
 
-// All data here is fake: `.example` domains, reserved/fictional phone ranges,
-// obviously placeholder names. Nothing refers to a real business.
-
-const LEGAL_NOTE =
-  'DRAFT: awaiting legal review (PLAN Phase 0 compliance item). Email stays disabled until reviewed_by/reviewed_at are set.';
+// `pnpm db:seed`: FAKE demo data for development only (campaigns, companies, leads).
+// Do not run it against the database you use for real work. All data here is fake:
+// `.example` domains, reserved/fictional phone ranges, obviously placeholder names.
+// Nothing refers to a real business. Reference data (admin user, draft country policies)
+// comes from reference.ts, which `pnpm db:migrate` already applies; it is re-applied here so
+// the fake campaigns have an owner.
 
 const MARKETS = {
   IN: {
@@ -44,55 +46,12 @@ const MARKETS = {
 const COMPANIES_PER_MARKET = 10;
 
 export async function seed(db: Db, env: { ADMIN_EMAIL?: string } = {}): Promise<void> {
-  const adminEmail = env.ADMIN_EMAIL || 'admin@example.com';
-
   // Idempotency: every write is insert-if-missing keyed on a natural key
   // (email, country, campaign name, company domain, company_id). Nothing is updated,
   // deleted or truncated, so human edits (e.g. legal review) and the
   // append-only `suppression` table are never disturbed.
-  await db.insert(user).values({ email: adminEmail, role: 'admin' }).onConflictDoNothing();
-  const [admin] = await db.select().from(user).where(eq(user.email, adminEmail));
-
-  await db
-    .insert(countryPolicy)
-    .values([
-      {
-        country: 'IN',
-        tier: 'primary',
-        emailAllowed: false,
-        requiresConsent: false,
-        allowSoleTraders: false,
-        phoneOutreach: 'manual_only',
-        footerTemplateKey: 'footer_in_en',
-        legalBasisNote: LEGAL_NOTE,
-        sendDays: [1, 2, 3, 4, 5, 6],
-        sendWindowLocal: '10:00-18:00',
-        dailyCap: 30,
-      },
-      {
-        country: 'US',
-        tier: 'primary',
-        emailAllowed: false,
-        requiresConsent: false,
-        allowSoleTraders: false,
-        phoneOutreach: 'none',
-        footerTemplateKey: 'footer_us_en',
-        legalBasisNote: LEGAL_NOTE,
-        sendDays: [1, 2, 3, 4, 5],
-        sendWindowLocal: '09:00-17:00',
-        dailyCap: 30,
-      },
-      {
-        country: 'GB',
-        tier: 'secondary',
-        emailAllowed: false,
-        requiresConsent: true,
-        allowSoleTraders: false,
-        phoneOutreach: 'none',
-        legalBasisNote: 'Placeholder: not in scope for launch. ' + LEGAL_NOTE,
-      },
-    ])
-    .onConflictDoNothing();
+  const { adminEmail } = await seedReference(db, env);
+  const admin = adminEmail ? await findUserByEmail(db, adminEmail) : null;
 
   for (const [country, m] of Object.entries(MARKETS)) {
     let [camp] = await db
@@ -109,7 +68,7 @@ export async function seed(db: Db, env: { ADMIN_EMAIL?: string } = {}): Promise<
           placeTypes: [...m.placeTypes],
           servicesFocus: [...m.servicesFocus],
           locations: m.locations,
-          createdBy: admin?.id,
+          createdBy: admin?.id ?? null,
         })
         .returning();
     }

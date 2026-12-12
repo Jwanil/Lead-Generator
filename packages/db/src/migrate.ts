@@ -1,6 +1,10 @@
-import { fileURLToPath } from 'node:url';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { createDb } from './client';
+import { runMigrations } from './migrations';
+import { seedReference } from './reference';
+
+// `pnpm db:migrate`: apply migrations, then ensure the reference data (admin app_user and
+// draft country policies). The compose `migrate` service runs this too. Fake demo data is
+// separate: `pnpm db:seed` (development only).
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -10,10 +14,18 @@ if (!url) {
 
 const { db, pool } = createDb(url);
 try {
-  await migrate(db, {
-    migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url)),
-  });
+  await runMigrations(db);
   console.log('Migrations applied');
+  const { adminEmail } = await seedReference(db, { ADMIN_EMAIL: process.env.ADMIN_EMAIL });
+  console.log('Reference data ensured (draft country policies IN, US, GB)');
+  if (adminEmail) {
+    console.log('Admin app_user ensured for ADMIN_EMAIL');
+  } else {
+    console.warn(
+      'warning: ADMIN_EMAIL is not set, so no admin app_user was created and nobody can sign in. ' +
+        'Set it in .env.local and run pnpm db:migrate (or pnpm start) again.',
+    );
+  }
 } finally {
   await pool.end();
 }
