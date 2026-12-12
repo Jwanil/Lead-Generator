@@ -47,7 +47,7 @@ export async function seed(db: Db, env: { ADMIN_EMAIL?: string } = {}): Promise<
   const adminEmail = env.ADMIN_EMAIL || 'admin@example.com';
 
   // Idempotency: every write is insert-if-missing keyed on a natural key
-  // (email, country, campaign name, place_id, company_id). Nothing is updated,
+  // (email, country, campaign name, company domain, company_id). Nothing is updated,
   // deleted or truncated, so human edits (e.g. legal review) and the
   // append-only `suppression` table are never disturbed.
   await db.insert(user).values({ email: adminEmail, role: 'admin' }).onConflictDoNothing();
@@ -120,7 +120,6 @@ export async function seed(db: Db, env: { ADMIN_EMAIL?: string } = {}): Promise<
       const phone = toE164(m.phone(n), country);
       if (!phone) throw new Error(`Seed phone for ${country} #${n} is not valid E.164`);
       return {
-        placeId: `seed-${country.toLowerCase()}-${nn}`,
         name: `${m.namePrefix} ${nn}`,
         domain: `${country.toLowerCase()}-sample-${nn}.example`,
         phoneE164: phone,
@@ -140,17 +139,20 @@ export async function seed(db: Db, env: { ADMIN_EMAIL?: string } = {}): Promise<
         cityTier: m.cityTier,
       };
     });
-    await db.insert(company).values(rows).onConflictDoNothing();
+    // place_id stays NULL (Google data only); domains are the idempotency key.
+    const domains = rows.map((r) => r.domain);
+    const present = await db
+      .select({ domain: company.domain })
+      .from(company)
+      .where(inArray(company.domain, domains));
+    const have0 = new Set(present.map((c) => c.domain));
+    const toInsert = rows.filter((r) => !have0.has(r.domain));
+    if (toInsert.length > 0) await db.insert(company).values(toInsert);
 
     const companies = await db
       .select({ id: company.id })
       .from(company)
-      .where(
-        inArray(
-          company.placeId,
-          rows.map((r) => r.placeId),
-        ),
-      );
+      .where(inArray(company.domain, domains));
     const existing = await db
       .select({ companyId: lead.companyId })
       .from(lead)

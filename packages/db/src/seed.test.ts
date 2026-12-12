@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq, sql } from 'drizzle-orm';
+import { eq, isNotNull, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { seed } from './seed';
 import { campaign, company, countryPolicy, lead, suppression, user } from './schema';
@@ -41,6 +41,12 @@ describe('seed', () => {
       lead: 20,
       suppression: 0,
     });
+
+    const withPlaceId = await db
+      .select({ id: company.id })
+      .from(company)
+      .where(isNotNull(company.placeId));
+    expect(withPlaceId).toHaveLength(0);
 
     const [admin] = await db.select().from(user);
     expect(admin).toMatchObject({ email: 'seed-admin@example.com', role: 'admin' });
