@@ -11,9 +11,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env.local src/migrate.ts",
+    "db:seed": "tsx --env-file-if-exists=../../.env.local src/seed.ts"
   },
   "dependencies": {
+    "@leadgen/core": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   },

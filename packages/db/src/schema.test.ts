@@ -1,18 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { createDb } from './client';
 import { suppression } from './schema';
-
-const url =
-  process.env.DATABASE_URL_TEST ?? 'postgres://leadgen:leadgen@127.0.0.1:5432/leadgen_test';
-
-// This test drops schemas. Never let it touch anything but a *_test database.
-const dbName = new URL(url).pathname.replace(/^\//, '');
-if (!dbName.endsWith('_test')) {
-  throw new Error(`Refusing to run: database "${dbName}" does not end in _test`);
-}
+import { createTestDb, resetAndMigrate } from './test-helpers';
 
 const TABLES = [
   'campaign',
@@ -32,13 +21,10 @@ const TABLES = [
   'app_user',
 ];
 
-const { db, pool } = createDb(url);
+const { db, pool } = createTestDb();
 
 beforeAll(async () => {
-  await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`);
-  await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
-  await db.execute(sql`CREATE SCHEMA public`);
-  await migrate(db, { migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url)) });
+  await resetAndMigrate(db);
 });
 
 afterAll(async () => {
