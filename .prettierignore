@@ -9,3 +9,4 @@ test-results
 pnpm-lock.yaml
 .superpowers
 *.md
+apps/web/next-env.d.ts

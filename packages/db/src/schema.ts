@@ -83,6 +83,7 @@ export const exportFormat = pgEnum('export_format', [
   'gsheets',
 ]);
 export const userRole = pgEnum('user_role', ['admin', 'reviewer', 'sales', 'viewer']);
+export type Role = (typeof userRole.enumValues)[number];
 
 // --- Tables --------------------------------------------------------------
 

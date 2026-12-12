@@ -1,0 +1,37 @@
+{
+  "App": { "name": "Lead Generator", "description": "Local lead generation dashboard" },
+  "SignIn": {
+    "title": "Sign in",
+    "description": "Use the staff account to continue.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "error": "Invalid email or password."
+  },
+  "Nav": {
+    "label": "Main navigation",
+    "overview": "Overview",
+    "leads": "Leads",
+    "campaigns": "Campaigns",
+    "approvals": "Approvals",
+    "inbox": "Inbox",
+    "analytics": "Analytics",
+    "compliance": "Compliance",
+    "system": "System health",
+    "signOut": "Sign out"
+  },
+  "Overview": {
+    "title": "Overview",
+    "emptyTitle": "No leads yet",
+    "emptyBody": "No leads yet. Once discovery runs, new leads and campaign activity will show up here."
+  },
+  "Placeholder": {
+    "comingSoon": "Coming in a later phase",
+    "comingSoonBody": "This section is not available yet."
+  },
+  "System": {
+    "title": "System health",
+    "placeholder": "System health checks will appear here."
+  }
+}
