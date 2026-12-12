@@ -68,8 +68,8 @@ docs/               LIA, privacy notice, runbooks
 ```bash
 pnpm install
 docker compose up -d          # postgres + redis
-pnpm db:migrate               # apply migrations
-pnpm db:seed                  # fake data, no real businesses
+pnpm db:migrate               # apply migrations + reference data (admin user, draft country policies)
+pnpm db:seed                  # dev only: fake data, no real businesses
 pnpm dev                      # web + worker
 pnpm test                     # vitest (unit)
 pnpm test:e2e                 # playwright

@@ -8,17 +8,20 @@
 
 [COMPANY LEGAL NAME], [POSTAL ADDRESS]. Contact: [PRIVACY CONTACT EMAIL].
 
-## What data we hold
+## What data we hold and where it comes from
+
+We find businesses through [Google Maps (the Google Places API)] and [web search results (Brave Search)], and then look at each business's own public website. [Counsel to confirm the source list and wording.]
 
 About businesses we may contact:
 
 - Business name and business category
+- Business phone number and postal address [from the business's own website or listing, or from Google Maps; details from Google Maps are refreshed from Google rather than kept as our own copy: confirm wording]
 - A business email address that the business published on its own website or listing (we prefer role addresses such as info@ or sales@)
 - Findings from looking at the business's public website (for example, speed, mobile friendliness, whether online booking exists)
 - The source URL where we found the email, kept as evidence
 - Our own records: messages we sent, replies, and opt-outs
 
-We do not collect personal data from other sources and we do not guess personal email addresses.
+We do not buy contact lists and we do not guess personal email addresses. [Confirm with counsel whether a business phone number, address or email that names a person (for example a sole proprietor or a doctor) needs more than this.]
 
 ## Why we use it
 

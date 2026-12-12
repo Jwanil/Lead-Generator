@@ -4,9 +4,12 @@
 
 ## Facts to give counsel
 
+Square brackets mark facts we still have to confirm, or fill in, before the briefing.
+
 - We are [COMPANY LEGAL NAME], a web and software agency. [Where incorporated / operating from: _to fill_.]
-- The tool is local-only, used by our own staff. It finds businesses with Google Places API (New), reads each business's public website, and drafts B2B emails that a person approves before sending.
-- Data held per lead: business name, published business email (with source URL), website audit findings, our messages and replies. Place ID is the stable key. Unconverted leads are deleted after 12 months.
+- The tool is local-only, used by our own staff. It drafts B2B emails that a person approves before sending.
+- Discovery sources: Google Places API (New) to find businesses by category and area, and a web search API [Brave Search API; Gemini with Google Search grounding is optional, to confirm] to find a business's website when Places has none. We then read each business's own public website. We do not buy lists, scrape Google or scrape directories.
+- Data held per lead: business name and category, business phone number and postal address, published business email (with the source URL), website and social links, website audit findings (including a screenshot), our messages and their replies, and opt-outs. [Name, phone and address can come from Google Places: those values are refreshed from Places and not kept as a permanent copy; values taken from the business's own website or entered by staff are stored. To confirm against the Places terms: questions 3 and 4 below.] Place ID is the stable key. [Unconverted leads are deleted after 12 months.]
 - Every email has a footer with our identity and postal address, and an unsubscribe by reply or `mailto:` header. No public server; no unsubscribe link.
 - Phone numbers are shown only for one-to-one human follow-up after an email reply. No cold-calling campaigns, auto-dialling or SMS.
 
@@ -43,24 +46,26 @@ UK GDPR + PECR, EU GDPR + ePrivacy, Canada CASL, Australia, Singapore, UAE. See 
 
 ## country_policy rows to sign off
 
-Seeded rows for **IN** and **US** (`pnpm db:seed`) have `email_allowed = false` and `reviewed_by`/`reviewed_at` NULL. A country with no reviewed row cannot receive email. Counsel confirms, per country: whether email is allowed, `requires_consent`, `allow_sole_traders`, `phone_outreach`, footer template, sending days and window, daily cap, and the `privacy_notice_url`.
+Draft rows for **IN** and **US** (and a GB placeholder) are reference data: `pnpm db:migrate` creates them, and `pnpm start` runs it. They have `email_allowed = false` and `reviewed_by`/`reviewed_at` NULL, and re-running never changes a row that exists, so a reviewed row is never reverted. (`pnpm db:seed` is different: it loads fake demo businesses for development and must not be run on the database you use for real work.) A country with no reviewed row cannot receive email. Counsel confirms, per country: whether email is allowed, `requires_consent`, `allow_sole_traders`, `phone_outreach`, footer template, sending days and window, daily cap, and the `privacy_notice_url`.
 
 | Country | email_allowed | requires_consent | allow_sole_traders | phone_outreach | Send days / window | Daily cap | Signed off by / date |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| IN | false (seed) | false (seed) | false (seed) | manual_only (seed) | Mon-Sat, 10:00-18:00 | 30 | _to fill_ |
-| US | false (seed) | false (seed) | false (seed) | none (seed) | Mon-Fri, 09:00-17:00 | 30 | _to fill_ |
+| IN | false (draft) | false (draft) | false (draft) | manual_only (draft) | Mon-Sat, 10:00-18:00 | 30 | _to fill_ |
+| US | false (draft) | false (draft) | false (draft) | none (draft) | Mon-Fri, 09:00-17:00 | 30 | _to fill_ |
 
-Seed values are starting points for counsel, not approved positions.
+Draft values are starting points for counsel, not approved positions.
 
 ## Sign-off step (no admin UI yet)
 
-Only after written sign-off from counsel for that country, and after the privacy notice is live, a staff member runs the following. First find the reviewer's id (the `reviewed_by` column references `app_user.id`):
+Only after written sign-off from counsel for that country, and after the privacy notice is live, a staff member runs the following against the running database. With `pnpm start` (Docker), run them from the repo root:
 
 ```bash
-psql "$DATABASE_URL" -c "SELECT id, email, role FROM app_user;"
+docker compose exec -T postgres psql -U leadgen leadgen -c "SELECT id, email, role FROM app_user;"
 ```
 
-Then, per country (example for IN; change the country code, the URL and the id):
+With `psql` installed on the host you can use the URL instead (change 5432 if you set `POSTGRES_PORT`): `psql postgres://leadgen:leadgen@127.0.0.1:5432/leadgen -c "..."`.
+
+The query above finds the reviewer's id (the `reviewed_by` column references `app_user.id`; the admin user for `ADMIN_EMAIL` is created by `pnpm db:migrate`). A user named in `reviewed_by` cannot be deleted, so the sign-off keeps its reviewer. Take a backup first (`pnpm backup`). Then, per country (example for IN; change the country code, the URL and the id), save this as `signoff.sql`:
 
 ```sql
 UPDATE country_policy
@@ -71,10 +76,10 @@ SET email_allowed = true,
 WHERE country = 'IN';
 ```
 
-Run it as `psql "$DATABASE_URL" -c "<the statement>"` or with `-f file.sql`. Also set `requires_consent`, `allow_sole_traders` and the other columns to whatever counsel approved. Verify with:
+and run it with `docker compose exec -T postgres psql -U leadgen leadgen -v ON_ERROR_STOP=1 < signoff.sql`. Also set `requires_consent`, `allow_sole_traders` and the other columns to whatever counsel approved. Verify with:
 
 ```bash
-psql "$DATABASE_URL" -c "SELECT country, email_allowed, privacy_notice_url, reviewed_by, reviewed_at FROM country_policy ORDER BY country;"
+docker compose exec -T postgres psql -U leadgen leadgen -c "SELECT country, email_allowed, privacy_notice_url, reviewed_by, reviewed_at FROM country_policy ORDER BY country;"
 ```
 
 To revoke, set `email_allowed = false` (and clear `reviewed_at` if counsel withdraws approval). Take a backup first (`pnpm backup`).
