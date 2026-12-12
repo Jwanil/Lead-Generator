@@ -18,4 +18,5 @@ data
 **/playwright-report
 **/test-results
 docs
+docker
 *.md

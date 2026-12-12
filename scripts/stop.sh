@@ -3,4 +3,5 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-docker compose down
+# --profile app so migrate, web and worker are removed too, not just postgres and redis.
+docker compose --profile app down

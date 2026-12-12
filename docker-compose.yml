@@ -1,9 +1,13 @@
 # Local-only stack. Every published port binds 127.0.0.1 (override the host side with
 # POSTGRES_PORT / REDIS_PORT / WEB_PORT if one is taken). Secrets come from .env.local,
 # never from the image.
+#
+# `docker compose up -d` starts only postgres and redis (what `pnpm dev` needs). migrate, web
+# and worker are in the `app` profile, which `pnpm start` (scripts/start.sh) enables.
 x-app: &app
   build: .
   image: leadgen-app
+  profiles: ['app']
   # Run as the host user so files written to ./data are owned by you (scripts/start.sh exports these).
   user: '${HOST_UID:-1000}:${HOST_GID:-1000}'
   env_file:
@@ -19,6 +23,8 @@ x-app: &app
     # Next listens on 0.0.0.0 in the container, so without this Auth.js builds redirects
     # to http://0.0.0.0:3000 instead of the address the browser actually uses.
     AUTH_URL: 'http://127.0.0.1:${WEB_PORT:-3000}'
+    # Containers would otherwise run in UTC. scripts/start.sh passes the host's zone.
+    TZ: ${TZ:-UTC}
   restart: unless-stopped
 
 services:
@@ -32,6 +38,8 @@ services:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Creates leadgen_test on a fresh volume.
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U leadgen -d leadgen']
       interval: 5s
@@ -66,7 +74,8 @@ services:
     ports:
       - '127.0.0.1:${WEB_PORT:-3000}:3000'
     volumes:
-      - ./data:/app/data
+      # HOST_DATA_DIR: DATA_DIR from .env.local resolved by scripts/start.sh (default ./data).
+      - ${HOST_DATA_DIR:-./data}:/app/data
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -87,7 +96,7 @@ services:
     <<: *app
     command: ['pnpm', '--filter', '@leadgen/worker', 'start']
     volumes:
-      - ./data:/app/data
+      - ${HOST_DATA_DIR:-./data}:/app/data
     depends_on:
       migrate:
         condition: service_completed_successfully
