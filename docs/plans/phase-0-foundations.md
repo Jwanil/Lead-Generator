@@ -1,4 +1,4 @@
-# Phase 0: Foundations — implementation plan
+# Foundations implementation plan (PLAN.md phase 0)
 
 Spec: `ARCHITECTURE.md` (design authority), `AGENTS.md` (hard rules and conventions), `PLAN.md` Phase 0 (scope), `RESOURCES.md` (approved/forbidden libraries). All four are at the repo root.
 
