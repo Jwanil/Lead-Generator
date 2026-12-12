@@ -51,6 +51,7 @@
       "title": "API usage today",
       "description": "Since local midnight, per provider.",
       "empty": "No API calls yet",
+      "error": "Could not read API usage. Is Postgres running?",
       "provider": "Provider",
       "units": "Units",
       "cost": "Cost"

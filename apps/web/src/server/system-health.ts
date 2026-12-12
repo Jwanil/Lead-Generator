@@ -3,6 +3,7 @@ import { HEARTBEAT_KEY, QUEUE_NAMES, type QueueName } from '@leadgen/integration
 
 export const HEARTBEAT_STALE_MS = 3 * 60_000;
 export const BACKUP_STALE_MS = 36 * 3_600_000;
+export const DEFAULT_TIMEOUT_MS = 2_000;
 
 export interface QueueCounts {
   waiting: number;
@@ -28,6 +29,8 @@ export interface SystemHealthDeps {
   now: () => Date;
   dataDir: string;
   logger: { warn: (obj: object, msg: string) => void };
+  /** Max wait for Redis/Postgres calls before they count as failed. Default 2000. */
+  timeoutMs?: number;
 }
 
 export interface HeartbeatStatus {
@@ -48,6 +51,8 @@ export interface SystemHealth {
   /** Null when Redis/BullMQ could not be queried. */
   queuesError: boolean;
   apiUsage: ApiUsageRow[];
+  /** True when API usage could not be read from Postgres. */
+  apiUsageError: boolean;
   mailbox: { configured: false };
   backup: BackupStatus;
   heartbeat: HeartbeatStatus;
@@ -62,6 +67,19 @@ export function localMidnight(now: Date): Date {
   return d;
 }
 
+/**
+ * Rejects if `p` does not settle in time. Needed because the shared ioredis
+ * connection uses maxRetriesPerRequest: null (BullMQ requires it), so commands
+ * queue forever while Redis is down instead of failing.
+ */
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
 function parseIso(value: unknown): Date | null {
   if (typeof value !== 'string') return null;
   const d = new Date(value);
@@ -70,7 +88,11 @@ function parseIso(value: unknown): Date | null {
 
 async function readHeartbeat(deps: SystemHealthDeps, now: Date): Promise<HeartbeatStatus> {
   try {
-    const raw = await deps.redis.get(HEARTBEAT_KEY);
+    const raw = await withTimeout(
+      deps.redis.get(HEARTBEAT_KEY),
+      deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      'redis get',
+    );
     if (!raw) return { at: null, stale: true };
     const at = parseIso((JSON.parse(raw) as { at?: unknown }).at);
     if (!at) return { at: null, stale: true };
@@ -106,7 +128,15 @@ async function readBackup(deps: SystemHealthDeps, now: Date): Promise<BackupStat
 export async function getSystemHealth(deps: SystemHealthDeps): Promise<SystemHealth> {
   const now = deps.now();
 
-  const queueResults = await Promise.allSettled(QUEUE_NAMES.map((n) => deps.getQueueCounts(n)));
+  const queueResults = await Promise.allSettled(
+    QUEUE_NAMES.map((n) =>
+      withTimeout(
+        deps.getQueueCounts(n),
+        deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        `queue counts ${n}`,
+      ),
+    ),
+  );
   let queuesError = false;
   const queues = QUEUE_NAMES.map((name, i) => {
     const r = queueResults[i]!;
@@ -116,8 +146,22 @@ export async function getSystemHealth(deps: SystemHealthDeps): Promise<SystemHea
     return { name, counts: ZERO };
   });
 
-  const [apiUsage, heartbeat, backup] = await Promise.all([
-    deps.getApiUsageSince(localMidnight(now)),
+  const readApiUsage = async (): Promise<{ rows: ApiUsageRow[]; error: boolean }> => {
+    try {
+      const rows = await withTimeout(
+        deps.getApiUsageSince(localMidnight(now)),
+        deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        'api usage query',
+      );
+      return { rows, error: false };
+    } catch (err) {
+      deps.logger.warn({ err }, 'could not read API usage');
+      return { rows: [], error: true };
+    }
+  };
+
+  const [usage, heartbeat, backup] = await Promise.all([
+    readApiUsage(),
     readHeartbeat(deps, now),
     readBackup(deps, now),
   ]);
@@ -126,7 +170,8 @@ export async function getSystemHealth(deps: SystemHealthDeps): Promise<SystemHea
     generatedAt: now.toISOString(),
     queues,
     queuesError,
-    apiUsage,
+    apiUsage: usage.rows,
+    apiUsageError: usage.error,
     mailbox: { configured: false },
     backup,
     heartbeat,

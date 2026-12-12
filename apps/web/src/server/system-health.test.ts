@@ -23,6 +23,7 @@ describe('getSystemHealth', () => {
     expect(h.queues.map((q) => q.name)).toEqual([...QUEUE_NAMES]);
     expect(h.queuesError).toBe(false);
     expect(h.apiUsage).toEqual([]);
+    expect(h.apiUsageError).toBe(false);
     expect(h.mailbox.configured).toBe(false);
     expect(h.backup).toEqual({ at: null, file: null, bytes: null, stale: false });
     expect(h.heartbeat).toEqual({ at: null, stale: true });
@@ -89,5 +90,37 @@ describe('getSystemHealth', () => {
     );
     expect(h.queuesError).toBe(true);
     expect(h.heartbeat.stale).toBe(true);
+  });
+
+  describe('hung dependencies', () => {
+    const never = () => new Promise<never>(() => {});
+
+    it('degrades when queue counts and the heartbeat read never settle', async () => {
+      const logger = { warn: vi.fn() };
+      const h = await getSystemHealth(
+        makeDeps({ getQueueCounts: never, redis: { get: never }, logger, timeoutMs: 20 }),
+      );
+      expect(h.queuesError).toBe(true);
+      expect(h.heartbeat).toEqual({ at: null, stale: true });
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('degrades when the API usage query never settles', async () => {
+      const h = await getSystemHealth(makeDeps({ getApiUsageSince: never, timeoutMs: 20 }));
+      expect(h.apiUsageError).toBe(true);
+      expect(h.apiUsage).toEqual([]);
+    });
+  });
+
+  it('flags an API usage error and logs when the query rejects', async () => {
+    const logger = { warn: vi.fn() };
+    const getApiUsageSince = async () => {
+      throw new Error('connection refused');
+    };
+    const h = await getSystemHealth(makeDeps({ getApiUsageSince, logger }));
+    expect(h.apiUsageError).toBe(true);
+    expect(h.apiUsage).toEqual([]);
+    expect(h.queuesError).toBe(false);
+    expect(logger.warn).toHaveBeenCalled();
   });
 });

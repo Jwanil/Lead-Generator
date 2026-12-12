@@ -89,7 +89,9 @@ export default async function SystemPage() {
             <CardDescription>{t('apiUsage.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            {health.apiUsage.length === 0 ? (
+            {health.apiUsageError ? (
+              <Status tone="warn">{t('apiUsage.error')}</Status>
+            ) : health.apiUsage.length === 0 ? (
               <Status tone="muted">{t('apiUsage.empty')}</Status>
             ) : (
               <table className="w-full text-sm">
