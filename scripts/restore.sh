@@ -12,6 +12,7 @@ file=""
 for arg in "$@"; do
   case "$arg" in
     --yes) yes=1 ;;
+    --) ;; # bare separator left by `pnpm restore -- <file>`; ignore it
     -*) die "unknown option: $arg (usage: restore.sh <file> --yes)" ;;
     *) [ -z "$file" ] || die "only one backup file may be given"; file="$arg" ;;
   esac

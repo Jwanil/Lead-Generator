@@ -110,6 +110,14 @@ describe('backup.sh / restore.sh', () => {
     expect(r.stderr).toContain('OVERWRITE');
   });
 
+  it('accepts a leading bare -- (pnpm passthrough) without treating it as an unknown option', () => {
+    const file = join(dir, encFiles()[0]!);
+    const r = run(restoreSh, ['--', file], {});
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).not.toContain('unknown option');
+    expect(r.stderr).toContain('OVERWRITE');
+  });
+
   it('round-trips a sentinel row (including a table with a mutation-blocking trigger)', () => {
     const file = join(dir, encFiles()[0]!);
     psql(dbUrl, `DELETE FROM sentinel; INSERT INTO sentinel VALUES (2, 'wrong')`);

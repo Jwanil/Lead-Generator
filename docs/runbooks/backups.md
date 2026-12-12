@@ -53,8 +53,8 @@ instead, so check `last-backup.json` on the System page to confirm the drive is 
 ## Restore
 
 ```sh
-pnpm restore -- /path/to/leadgen-YYYYmmdd-HHMMSS.dump.enc          # prints the target, exits 1
-pnpm restore -- /path/to/leadgen-YYYYmmdd-HHMMSS.dump.enc --yes    # actually restores
+pnpm restore /path/to/leadgen-YYYYmmdd-HHMMSS.dump.enc          # prints the target, exits 1
+pnpm restore /path/to/leadgen-YYYYmmdd-HHMMSS.dump.enc --yes    # actually restores
 ```
 
 Restore drops and recreates every table in `DATABASE_URL`. Stop the web app and worker first.
@@ -64,6 +64,6 @@ Restore drops and recreates every table in `DATABASE_URL`. Stop the web app and 
 An untested backup is not a backup. Once a month:
 
 1. `createdb leadgen_drill` (or any scratch DB).
-2. `DATABASE_URL=postgres://leadgen:leadgen@127.0.0.1:5432/leadgen_drill pnpm restore -- <latest file> --yes`
+2. `DATABASE_URL=postgres://leadgen:leadgen@127.0.0.1:5432/leadgen_drill pnpm restore <latest file> --yes`
 3. `psql leadgen_drill -c 'select count(*) from leads'` and compare with production.
 4. `dropdb leadgen_drill`.
