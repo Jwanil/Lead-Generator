@@ -5,7 +5,11 @@
     "DATABASE_URL_TEST",
     "REDIS_URL",
     "CI",
-    "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
+    "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH",
+    "LOG_LEVEL",
+    "DATA_DIR",
+    "TZ",
+    "NODE_ENV"
   ],
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**", "dist/**"] },
