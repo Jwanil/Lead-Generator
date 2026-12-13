@@ -161,6 +161,65 @@ describe.each([
     expect(enrichJobs()).toHaveLength(6);
   });
 
+  it('retries after an enqueue failure after commit: enrich once, lead.created once', async () => {
+    const c = await mk();
+    const data = {
+      campaignId: c.id,
+      placeId: `${t.prefix}001`,
+      city: t.city,
+      via: 'text' as const,
+    };
+    const realEnqueue = deps.enqueue;
+    let fail = true;
+    deps.enqueue = (async (...a: Parameters<typeof realEnqueue>) => {
+      if (fail && a[0] === 'enrich') {
+        fail = false;
+        throw new Error('redis down');
+      }
+      return realEnqueue(...a);
+    }) as typeof realEnqueue;
+    const p = createDedupeProcessor(deps);
+    await expect(runJob(p, 'place', data)).rejects.toThrow('redis down');
+    expect(await deps.db.select().from(lead)).toHaveLength(1); // committed
+    expect(enrichJobs()).toHaveLength(0);
+    // Retry: the place id is now known, so no Places call, but enrich is still enqueued.
+    const detailsBefore = places.calls.filter((x) => x.startsWith('details:')).length;
+    await runJob(p, 'place', data);
+    await runJob(p, 'place', data); // a further duplicate delivery changes nothing
+    expect(places.calls.filter((x) => x.startsWith('details:'))).toHaveLength(detailsBefore);
+    expect(enrichJobs()).toHaveLength(1);
+    expect(await deps.db.select().from(lead)).toHaveLength(1);
+    expect(
+      (await deps.db.select().from(activity)).filter((a) => a.type === 'lead.created'),
+    ).toHaveLength(1);
+  });
+
+  it('the known place-id path enqueues enrich on retry when it failed before', async () => {
+    const c = await mk();
+    const data = {
+      campaignId: c.id,
+      placeId: `${t.prefix}001`,
+      city: t.city,
+      via: 'text' as const,
+    };
+    await runJob(createDedupeProcessor(deps), 'place', data);
+    expect(enrichJobs()).toHaveLength(1);
+    // Simulate a lost enrich job (enqueue failed on an earlier pass of the known-id path).
+    const realEnqueue = deps.enqueue;
+    deps.enqueued.length = 0;
+    const lost: typeof realEnqueue = (async () => {
+      throw new Error('redis down');
+    }) as typeof realEnqueue;
+    deps.enqueue = lost;
+    await expect(runJob(createDedupeProcessor(deps), 'place', data)).rejects.toThrow('redis down');
+    deps.enqueue = realEnqueue;
+    await runJob(createDedupeProcessor(deps), 'place', data);
+    expect(enrichJobs()).toHaveLength(1);
+    expect(
+      (await deps.db.select().from(activity)).filter((a) => a.type === 'lead.created'),
+    ).toHaveLength(1);
+  });
+
   it('a second campaign gets a second lead for the same company', async () => {
     const c1 = await mk();
     await runDiscover(c1.id);

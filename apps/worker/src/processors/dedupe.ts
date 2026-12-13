@@ -14,6 +14,7 @@ import {
   withDedupeLock,
   type PlaceCompanyFields,
 } from '@leadgen/db/repo/discovery';
+import type { DbOrTx } from '@leadgen/db/repo/activity';
 import { jobIds } from '@leadgen/integrations';
 import type { PlaceDetails } from '@leadgen/integrations/places';
 import type { Processor, WorkerDeps } from '../deps';
@@ -40,26 +41,31 @@ export function createDedupeProcessor(deps: WorkerDeps): Processor<'dedupe'> {
       logger.warn({ campaignId, placeId }, 'dedupe: campaign not found');
       return;
     }
-    const finishLead = async (companyId: string, matchedVia: string) => {
-      const { leadId, created } = await ensureLead(db, companyId, campaignId);
-      if (!created) return;
-      await recordActivity(db, {
-        leadId,
-        actor: 'system',
-        type: ACTIVITY_TYPES.leadCreated,
-        payload: { campaignId, via, matchedVia },
-      });
-      await deps.enqueue(
-        'enrich',
-        'company',
-        { companyId, leadId },
-        { jobId: jobIds.enrich(leadId) },
-      );
+    /**
+     * The lead and its `lead.created` activity commit together, so a retry that finds the lead
+     * (created: false) can rely on the activity existing. Enrich is enqueued after commit on
+     * every pass, created or not: its jobId is deterministic, so BullMQ drops duplicates, and a
+     * failure between commit and enqueue is repaired by the retry.
+     */
+    const writeLead = async (tx: DbOrTx, companyId: string, matchedVia: string) => {
+      const { leadId, created } = await ensureLead(tx, companyId, campaignId);
+      if (created) {
+        await recordActivity(tx, {
+          leadId,
+          actor: 'system',
+          type: ACTIVITY_TYPES.leadCreated,
+          payload: { campaignId, via, matchedVia },
+        });
+      }
+      return leadId;
     };
+    const enqueueEnrich = (companyId: string, leadId: string) =>
+      deps.enqueue('enrich', 'company', { companyId, leadId }, { jobId: jobIds.enrich(leadId) });
 
     const known = await findCompanyIdByPlaceId(db, placeId);
     if (known) {
-      await finishLead(known, 'place_id');
+      const leadId = await db.transaction((tx) => writeLead(tx, known, 'place_id'));
+      await enqueueEnrich(known, leadId);
       return;
     }
 
@@ -124,25 +130,9 @@ export function createDedupeProcessor(deps: WorkerDeps): Processor<'dedupe'> {
       } else {
         companyId = await insertCompanyFromPlace(tx, f, deps.now());
       }
-      const { leadId, created } = await ensureLead(tx, companyId, campaignId);
-      const matchedVia = decision?.via ?? 'new';
-      if (created) {
-        await recordActivity(tx, {
-          leadId,
-          actor: 'system',
-          type: ACTIVITY_TYPES.leadCreated,
-          payload: { campaignId, via, matchedVia },
-        });
-      }
-      return { companyId, leadId, created };
+      const leadId = await writeLead(tx, companyId, decision?.via ?? 'new');
+      return { companyId, leadId };
     });
-    if (out.created) {
-      await deps.enqueue(
-        'enrich',
-        'company',
-        { companyId: out.companyId, leadId: out.leadId },
-        { jobId: jobIds.enrich(out.leadId) },
-      );
-    }
+    await enqueueEnrich(out.companyId, out.leadId);
   };
 }
