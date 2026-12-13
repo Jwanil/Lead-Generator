@@ -1,18 +1,46 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: Task 15 implements this */
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { OutboundEmail, SendResult } from '@leadgen/core/mail';
-import { NotImplementedError } from '../not-implemented';
+import { newMessageId } from './mime';
 import type { FakeOutboxFile, Mailer } from './types';
 
-/** Does not call assertSendable: the send worker does, immediately before send(). */
+/**
+ * The default mailer (`MAILER=fake`): nothing leaves the machine. Each send is written to
+ * `<outboxDir>/<mailboxId>/<timestamp>-<uuid>.json` as a FakeOutboxFile and kept in `sent`.
+ *
+ * Does not call assertSendable: the send worker does, immediately before send() (hard rule 1).
+ */
 export class FakeMailer implements Mailer {
   readonly provider = 'fake' as const;
   readonly mailboxId: string;
   readonly sent: FakeOutboxFile[] = [];
+  /** Last file timestamp, kept strictly increasing so file names sort in send order. */
+  private lastMs = 0;
+
   /** outboxDir null = memory only */
   constructor(private readonly o: { mailboxId: string; outboxDir: string | null }) {
     this.mailboxId = o.mailboxId;
   }
+
   async send(e: OutboundEmail): Promise<SendResult> {
-    throw new NotImplementedError('FakeMailer.send');
+    const id = randomUUID();
+    const ms = Math.max(Date.now(), this.lastMs + 1);
+    this.lastMs = ms;
+    const sentAt = new Date(ms).toISOString();
+    const result: SendResult = {
+      providerMsgId: `fake-${id}`,
+      threadId: e.threadId ?? `fake-thread-${id}`,
+      rfcMessageId: newMessageId(e.from),
+    };
+    const file: FakeOutboxFile = { mailboxId: this.mailboxId, sentAt, email: e, result };
+    if (this.o.outboxDir !== null) {
+      const dir = join(this.o.outboxDir, this.mailboxId);
+      await mkdir(dir, { recursive: true });
+      const name = `${sentAt.replace(/[:.]/g, '-')}-${id}.json`;
+      await writeFile(join(dir, name), JSON.stringify(file, null, 2) + '\n', 'utf8');
+    }
+    this.sent.push(file);
+    return result;
   }
 }
