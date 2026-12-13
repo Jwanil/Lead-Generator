@@ -2,6 +2,12 @@
 # Stop the stack. Containers are removed; data volumes (Postgres, Redis) and ./data are kept (no -v).
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=scripts/lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+cd "$REPO_ROOT"
+# docker-compose.yml requires both passwords to be set even to take the stack down.
+export_compose_secrets
+: "${POSTGRES_PASSWORD:=not-needed-to-stop}" "${REDIS_PASSWORD:=not-needed-to-stop}"
+export POSTGRES_PASSWORD REDIS_PASSWORD
 # --profile app so migrate, web and worker are removed too, not just postgres and redis.
 docker compose --profile app down

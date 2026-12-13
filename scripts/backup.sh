@@ -9,6 +9,8 @@ load_env_local
 
 [ -n "${BACKUP_PASSPHRASE:-}" ] || die "BACKUP_PASSPHRASE is not set; refusing to write an unencrypted backup"
 [ -n "${DATABASE_URL:-}" ] || die "DATABASE_URL is not set"
+# The password goes to pg_dump through PGPASSWORD, never on its command line (visible in `ps`).
+pg_split_url "$DATABASE_URL"
 
 DATA_DIR="$(resolve_data_dir)"
 BACKUP_DIR="$(abs_path "${BACKUP_DIR:-$DATA_DIR/backups}")"
@@ -29,7 +31,7 @@ trap cleanup EXIT
 
 # pipefail makes a pg_dump (or openssl) failure fail the whole pipeline. The digest is pinned
 # so a change of openssl default cannot make old backups unreadable (restore.sh pins it too).
-pg_dump --format=custom "$DATABASE_URL" |
+pg_dump --format=custom "$PG_URL_NOPASS" |
   openssl enc -aes-256-cbc -md sha256 -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE >"$tmp"
 
 [ -s "$tmp" ] || die "backup is empty"
