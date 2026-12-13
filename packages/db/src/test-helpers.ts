@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { createDb, type Db } from './client';
-import { runMigrations } from './migrations';
+import { ensureDatabase, runMigrations } from './migrations';
 
 /**
  * TEST_DB_SUFFIX (optional, e.g. `_w3`) is appended to every test database name, so several
@@ -25,12 +25,20 @@ export function testDbName(base: string, env: NodeJS.ProcessEnv = process.env): 
 const serverUrl =
   process.env.DATABASE_URL_TEST ?? 'postgres://leadgen:leadgen@127.0.0.1:5432/leadgen_test';
 
-/** DATABASE_URL_TEST with TEST_DB_SUFFIX appended to its database name. */
-export const testDatabaseUrl = (() => {
-  const url = new URL(serverUrl);
-  url.pathname = `/${testDbName(decodeURIComponent(url.pathname.replace(/^\//, '')))}`;
+/**
+ * The server of DATABASE_URL_TEST with database `name` + TEST_DB_SUFFIX. Each package that
+ * uses Postgres in tests has its own database: leadgen_test (db), leadgen_worker_test
+ * (worker), leadgen_web_test (web).
+ */
+export function testDatabaseUrlFor(name: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (!/_test$/.test(name)) throw new Error(`Test database name must end in _test: "${name}"`);
+  const url = new URL(env.DATABASE_URL_TEST ?? serverUrl);
+  url.pathname = `/${testDbName(name, env)}`;
   return url.toString();
-})();
+}
+
+/** leadgen_test (with TEST_DB_SUFFIX) on the DATABASE_URL_TEST server. */
+export const testDatabaseUrl = testDatabaseUrlFor('leadgen_test');
 
 /**
  * Test helpers drop schemas. Refuse anything but a test database: the name must end in `_test`,
@@ -53,7 +61,26 @@ export async function resetAndMigrate(db: Db): Promise<void> {
   await runMigrations(db);
 }
 
-export function createTestDb() {
-  assertTestDatabase(testDatabaseUrl);
-  return createDb(testDatabaseUrl);
+/** A client for test database `name` (default leadgen_test; TEST_DB_SUFFIX applied). */
+export function createTestDb(name = 'leadgen_test') {
+  const url = testDatabaseUrlFor(name);
+  assertTestDatabase(url);
+  return createDb(url);
+}
+
+/**
+ * For Vitest globalSetup: create test database `name` when missing and apply migrations.
+ * Test files then call resetData(db) from @leadgen/db/testing in beforeEach.
+ */
+export async function setupTestDatabase(name = 'leadgen_test'): Promise<void> {
+  const url = testDatabaseUrlFor(name);
+  assertTestDatabase(url);
+  if (await ensureDatabase(url))
+    console.log(`created test database ${new URL(url).pathname.slice(1)}`);
+  const { db, pool } = createDb(url);
+  try {
+    await runMigrations(db);
+  } finally {
+    await pool.end();
+  }
 }

@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
+import { DEFAULT_API_BUDGETS } from '@leadgen/core/usage';
 import type { Db } from './client';
-import { countryPolicy, user, type Role } from './schema';
+import { appSetting, countryPolicy, mailbox, user, type Role } from './schema';
 
 // Reference data every installation needs (not fake data). Runs after migrations in
 // `pnpm db:migrate`, which is also what the compose `migrate` service and `pnpm start` run.
@@ -49,6 +50,58 @@ export const DRAFT_COUNTRY_POLICIES = [
   },
 ] satisfies (typeof countryPolicy.$inferInsert)[];
 
+/** The env keys seedReference reads. Empty values count as unset. */
+export interface ReferenceEnv {
+  ADMIN_EMAIL?: string | undefined;
+  MAILER?: string | undefined;
+  MAILBOX_IN_FROM?: string | undefined;
+  MAILBOX_IN_UNSUBSCRIBE?: string | undefined;
+  MAILBOX_US_FROM?: string | undefined;
+  MAILBOX_US_UNSUBSCRIBE?: string | undefined;
+}
+
+const MAILBOX_PROVIDERS = ['fake', 'gmail', 'zoho'] as const;
+type MailboxProvider = (typeof MAILBOX_PROVIDERS)[number];
+
+const value = (v: string | undefined, fallback: string) => (v?.trim() ? v.trim() : fallback);
+
+/**
+ * One sending mailbox per launch market (`in`, `us`), from MAILBOX_*_FROM and
+ * MAILBOX_*_UNSUBSCRIBE (or the .env.example defaults), provider from MAILER, cap 30.
+ */
+export function referenceMailboxes(env: ReferenceEnv): (typeof mailbox.$inferInsert)[] {
+  const provider = value(env.MAILER, 'fake');
+  if (!(MAILBOX_PROVIDERS as readonly string[]).includes(provider)) {
+    throw new Error(`MAILER must be one of ${MAILBOX_PROVIDERS.join(', ')}, got "${provider}"`);
+  }
+  const base = { provider: provider as MailboxProvider, dailyNewContactCap: 30 };
+  return [
+    {
+      ...base,
+      id: 'in',
+      country: 'IN',
+      fromAddress: value(env.MAILBOX_IN_FROM, 'outreach-in@example.com'),
+      unsubscribeAddress: value(env.MAILBOX_IN_UNSUBSCRIBE, 'unsubscribe-in@example.com'),
+    },
+    {
+      ...base,
+      id: 'us',
+      country: 'US',
+      fromAddress: value(env.MAILBOX_US_FROM, 'outreach-us@example.com'),
+      unsubscribeAddress: value(env.MAILBOX_US_UNSUBSCRIBE, 'unsubscribe-us@example.com'),
+    },
+  ];
+}
+
+/**
+ * Decision: the kill switch starts disengaged, because the draft country policies already
+ * block email until legal review.
+ */
+export const REFERENCE_SETTINGS = [
+  { key: 'kill_switch', value: { engaged: false } },
+  { key: 'api_budgets', value: DEFAULT_API_BUDGETS },
+] satisfies (typeof appSetting.$inferInsert)[];
+
 export interface ReferenceSeedResult {
   /** The admin email that is guaranteed to have an app_user row, or null when ADMIN_EMAIL is unset. */
   adminEmail: string | null;
@@ -59,15 +112,14 @@ export function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export async function seedReference(
-  db: Db,
-  env: { ADMIN_EMAIL?: string | undefined },
-): Promise<ReferenceSeedResult> {
+export async function seedReference(db: Db, env: ReferenceEnv): Promise<ReferenceSeedResult> {
   const adminEmail = env.ADMIN_EMAIL?.trim() ? normaliseEmail(env.ADMIN_EMAIL) : null;
   if (adminEmail) {
     await db.insert(user).values({ email: adminEmail, role: 'admin' }).onConflictDoNothing();
   }
   await db.insert(countryPolicy).values(DRAFT_COUNTRY_POLICIES).onConflictDoNothing();
+  await db.insert(mailbox).values(referenceMailboxes(env)).onConflictDoNothing();
+  await db.insert(appSetting).values(REFERENCE_SETTINGS).onConflictDoNothing();
   return { adminEmail };
 }
 

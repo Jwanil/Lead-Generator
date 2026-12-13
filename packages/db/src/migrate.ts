@@ -16,8 +16,10 @@ const { db, pool } = createDb(url);
 try {
   await runMigrations(db);
   console.log('Migrations applied');
-  const { adminEmail } = await seedReference(db, { ADMIN_EMAIL: process.env.ADMIN_EMAIL });
-  console.log('Reference data ensured (draft country policies IN, US, GB)');
+  const { adminEmail } = await seedReference(db, process.env);
+  console.log(
+    'Reference data ensured (draft country policies IN, US, GB; mailboxes in, us; settings)',
+  );
   if (adminEmail) {
     console.log('Admin app_user ensured for ADMIN_EMAIL');
   } else {
