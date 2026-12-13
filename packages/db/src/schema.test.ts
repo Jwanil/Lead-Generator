@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { countryPolicy, suppression, user } from './schema';
-import { createTestDb, resetAndMigrate } from './test-helpers';
+import pg from 'pg';
+import {
+  activity,
+  campaign,
+  company,
+  countryPolicy,
+  draftStatus,
+  lead,
+  suppression,
+  user,
+} from './schema';
+import { createTestDb, resetAndMigrate, testDatabaseUrl } from './test-helpers';
 
 const TABLES = [
   'campaign',
@@ -19,6 +29,17 @@ const TABLES = [
   'api_usage',
   'export_log',
   'app_user',
+  // Phases 1-7
+  'mailbox',
+  'app_setting',
+  'holiday',
+  'scoring_config',
+  'meeting',
+  'consent',
+  'data_request',
+  'conversion_model',
+  'experiment',
+  'weekly_report',
 ];
 
 const { db, pool } = createTestDb();
@@ -41,13 +62,13 @@ afterAll(async () => {
 });
 
 describe('schema', () => {
-  it('creates exactly the 15 tables', async () => {
+  it('creates exactly the 25 tables', async () => {
     const res = await db.execute<{ table_name: string }>(
       sql`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
     );
     const names = res.rows.map((r) => r.table_name);
     expect(names.sort()).toEqual([...TABLES].sort());
-    expect(TABLES).toHaveLength(15);
+    expect(TABLES).toHaveLength(25);
   });
 
   it('installs pg_trgm', async () => {
@@ -106,8 +127,85 @@ describe('schema', () => {
         'need_signal_lead_id_idx',
         'contact_company_id_idx',
         'audit_company_id_idx',
+        // Phases 1-7
+        'company_domain_idx',
+        'company_phone_idx',
+        'company_match_text_trgm_idx',
+        'contact_company_email_uq',
+        'lead_stage_idx',
+        'lead_grade_idx',
+        'lead_company_campaign_uq',
+        'draft_status_idx',
+        'message_mailbox_provider_uq',
+        'message_thread_id_idx',
+        'message_rfc_message_id_idx',
+        'message_direction_sent_at_idx',
+        'message_to_domain_sent_at_idx',
+        'api_usage_provider_at_idx',
+        'scoring_config_one_active_uq',
+        'conversion_model_one_active_uq',
       ]),
     );
+  });
+
+  it('allows one lead per (company, campaign), counting NULL campaigns as equal', async () => {
+    const [co] = await db
+      .insert(company)
+      .values({ name: 'Uniq Dental', nameSource: 'manual', country: 'US', source: 'manual' })
+      .returning();
+    const [camp] = await db
+      .insert(campaign)
+      .values({ name: 'Uniq campaign', country: 'US' })
+      .returning();
+
+    await db.insert(lead).values({ companyId: co!.id, campaignId: camp!.id });
+    const dupe = await pgError(db.insert(lead).values({ companyId: co!.id, campaignId: camp!.id }));
+    expect(dupe?.cause?.constraint).toBe('lead_company_campaign_uq');
+
+    await db.insert(lead).values({ companyId: co!.id, campaignId: null });
+    const nullDupe = await pgError(db.insert(lead).values({ companyId: co!.id, campaignId: null }));
+    expect(nullDupe?.cause?.constraint).toBe('lead_company_campaign_uq');
+
+    // ON CONFLICT DO NOTHING (what discovery uses) inserts nothing on a re-run.
+    const rerun = await db
+      .insert(lead)
+      .values({ companyId: co!.id, campaignId: camp!.id })
+      .onConflictDoNothing()
+      .returning();
+    expect(rerun).toHaveLength(0);
+  });
+
+  it('announces each new activity row on leadgen_activity', async () => {
+    const [co] = await db
+      .insert(company)
+      .values({ name: 'Notify Bakery', nameSource: 'manual', country: 'IN', source: 'manual' })
+      .returning();
+    const [l] = await db.insert(lead).values({ companyId: co!.id }).returning();
+
+    const listener = new pg.Client({ connectionString: testDatabaseUrl });
+    await listener.connect();
+    try {
+      await listener.query('LISTEN leadgen_activity');
+      const received = new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('no notification within 5s')), 5_000);
+        listener.on('notification', (msg) => {
+          clearTimeout(timer);
+          resolve(msg.payload ?? '');
+        });
+      });
+      await db.insert(activity).values({ leadId: l!.id, actor: 'system', type: 'lead.created' });
+      expect(JSON.parse(await received)).toEqual({ leadId: l!.id, type: 'lead.created' });
+    } finally {
+      await listener.end();
+    }
+  });
+
+  it('has the draft status sending', async () => {
+    expect(draftStatus.enumValues).toContain('sending');
+    const res = await db.execute<{ v: string }>(
+      sql`SELECT unnest(enum_range(NULL::draft_status))::text AS v`,
+    );
+    expect(res.rows.map((r) => r.v)).toContain('sending');
   });
 
   it('keeps the reviewer of a country policy sign-off (ON DELETE RESTRICT)', async () => {
