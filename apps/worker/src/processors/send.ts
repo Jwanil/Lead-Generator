@@ -12,7 +12,12 @@
 // record) is never re-sent automatically, to avoid a double send; Approvals shows it and an
 // admin resolves it.
 // Decision: mailer failures retry 3 times, 5 minutes apart, through this processor's own
-// re-enqueue (`attempt`), so each retry passes the gate again.
+// re-enqueue (`attempt`), so each retry passes the gate again, but only when the mailer says
+// the email was definitely not delivered (MailerError `delivered: 'no'`). Any other failure
+// (`delivered: 'unknown'`, or an error that is not a MailerError) may have reached the
+// recipient: the draft stays in `sending`, `send.blocked ['send_state_unknown']` is recorded,
+// and it is never re-sent automatically; an admin confirms it (fix round 1, Task 23 review).
+// Every attempt for a draft carries the same Message-ID (`<draftId@sending-domain>`).
 import {
   assertSendable,
   checkSendable,
@@ -37,7 +42,7 @@ import {
   type SendableDraft,
 } from '@leadgen/db/repo/send';
 import { applyStageEvent } from '@leadgen/db/repo/stages';
-import type { Mailer } from '@leadgen/integrations/mail';
+import { mailerDelivered, pinnedMessageId, type Mailer } from '@leadgen/integrations/mail';
 import type { Processor, WorkerDeps } from '../deps';
 
 /** Mailer failures are retried this many times. */
@@ -210,13 +215,15 @@ export function createSendProcessor(deps: WorkerDeps): Processor<'send'> {
         await blocked(tx, d, ['mailer_missing']);
         return { kind: 'done' };
       }
+      // Pinned per draft, so a retry after a definite non-delivery reuses the Message-ID.
+      const messageId = pinnedMessageId(d.id, ctx.mailbox!.fromAddress);
       const outbound: OutboundEmail = {
         mailboxId,
         from: ctx.mailbox!.fromAddress,
         to: d.contactEmail,
         subject: ctx.composed!.subject,
         text: ctx.composed!.text,
-        headers: { ...ctx.composed!.headers },
+        headers: { ...ctx.composed!.headers, ...(messageId ? { 'Message-ID': messageId } : {}) },
         ...threading(d),
       };
 
@@ -225,7 +232,10 @@ export function createSendProcessor(deps: WorkerDeps): Processor<'send'> {
       return { kind: 'claimed', d, ctx, mailer, mailboxId, outbound };
     });
 
-  /** The send did not happen: put the draft back to `approved`, then retry or give up. */
+  /**
+   * Mailer.send() threw. Definitely not delivered: put the draft back to `approved`, then retry
+   * or give up. Possibly delivered: leave it in `sending` for an admin and never retry.
+   */
   const failed = async (
     c: Extract<Claim, { kind: 'claimed' }>,
     err: unknown,
@@ -239,6 +249,7 @@ export function createSendProcessor(deps: WorkerDeps): Processor<'send'> {
       });
       return;
     }
+    const delivered = mailerDelivered(err);
     deps.logger.error(
       {
         queue: 'send',
@@ -246,10 +257,18 @@ export function createSendProcessor(deps: WorkerDeps): Processor<'send'> {
         leadId: d.leadId,
         mailboxId: c.mailboxId,
         attempt,
+        delivered,
         err: redact(err),
       },
-      'send: mailer failed',
+      delivered === 'no'
+        ? 'send: mailer failed; not delivered'
+        : 'send: mailer failed; delivery unknown, draft left in sending and not retried',
     );
+    if (delivered !== 'no') {
+      // The draft is already `sending` from the claim; it stays there.
+      await blocked(deps.db, d, ['send_state_unknown']);
+      return;
+    }
     await deps.db.transaction(async (tx) => {
       await markDraftStatus(tx, d.id, 'approved');
       if (attempt < SEND_MAX_ATTEMPTS) {

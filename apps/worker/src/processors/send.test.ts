@@ -23,7 +23,12 @@ import {
   reviewPolicies,
   type Preset,
 } from '@leadgen/db/testing';
-import type { FakeOutboxFile, Mailer } from '@leadgen/integrations/mail';
+import {
+  FakeMailer,
+  MailerError,
+  type FakeOutboxFile,
+  type Mailer,
+} from '@leadgen/integrations/mail';
 import { createTestWorkerDeps, runJob, type TestWorkerDeps } from '../testing';
 import { createSendProcessor } from './send';
 
@@ -112,17 +117,63 @@ const outMessages = (draftId: string) =>
 const run = (draftId: string, attempt?: number) =>
   runJob(createSendProcessor(deps), 'draft', attempt ? { draftId, attempt } : { draftId });
 
+/** Throws a MailerError with the given `delivered`, or a plain Error for 'plain'. */
 class ThrowingMailer implements Mailer {
   readonly provider = 'fake' as const;
   calls = 0;
+  messageIds: (string | undefined)[] = [];
   constructor(
     readonly mailboxId: string,
     private readonly msg: string,
+    private readonly delivered: 'no' | 'unknown' | 'plain',
   ) {}
   async send(e: OutboundEmail): Promise<SendResult> {
     expect(e.mailboxId).toBe(this.mailboxId);
     this.calls++;
-    throw new Error(this.msg);
+    this.messageIds.push(e.headers['Message-ID']);
+    if (this.delivered === 'plain') throw new Error(this.msg);
+    throw new MailerError(this.msg, { delivered: this.delivered });
+  }
+}
+
+/**
+ * Delivers to the fake outbox, then fails as an SMTP timeout after DATA would: the recipient
+ * has the email but the worker cannot know it.
+ */
+class DeliverThenTimeoutMailer implements Mailer {
+  readonly provider = 'fake' as const;
+  readonly inner: FakeMailer;
+  constructor(
+    readonly mailboxId: string,
+    outboxDir: string,
+  ) {
+    this.inner = new FakeMailer({ mailboxId, outboxDir });
+  }
+  async send(e: OutboundEmail): Promise<SendResult> {
+    await this.inner.send(e);
+    throw new MailerError(`SMTP send failed for mailbox ${this.mailboxId}: ETIMEDOUT`, {
+      delivered: 'unknown',
+    });
+  }
+}
+
+/** Fails with delivered 'no' on the first call, then delivers to the fake outbox. */
+class FailOnceMailer implements Mailer {
+  readonly provider = 'fake' as const;
+  readonly inner: FakeMailer;
+  messageIds: (string | undefined)[] = [];
+  constructor(
+    readonly mailboxId: string,
+    outboxDir: string,
+  ) {
+    this.inner = new FakeMailer({ mailboxId, outboxDir });
+  }
+  async send(e: OutboundEmail): Promise<SendResult> {
+    this.messageIds.push(e.headers['Message-ID']);
+    if (this.messageIds.length === 1) {
+      throw new MailerError('550 relay not permitted', { delivered: 'no' });
+    }
+    return this.inner.send(e);
   }
 }
 
@@ -395,11 +446,15 @@ describe.each(MARKETS)('send processor: blocked (%s)', (market) => {
 });
 
 describe.each(MARKETS)('send processor: mailer failure (%s)', (market) => {
-  it('puts the draft back to approved and re-enqueues r1 five minutes later; logs without the address', async () => {
+  it('delivered "no": puts the draft back to approved and re-enqueues r1 five minutes later; logs without the address', async () => {
     deps.now = () => IN_WINDOW[market];
     const s = await scenario(market);
     const mailboxId = market.toLowerCase();
-    const failing = new ThrowingMailer(mailboxId, `550 mailbox unavailable: ${s.contact.email}`);
+    const failing = new ThrowingMailer(
+      mailboxId,
+      `550 mailbox unavailable: ${s.contact.email}`,
+      'no',
+    );
     deps.integrations = { ...deps.integrations, mailers: new Map([[mailboxId, failing]]) };
     const lines: string[] = [];
     deps.logger = pino(
@@ -431,11 +486,11 @@ describe.each(MARKETS)('send processor: mailer failure (%s)', (market) => {
     expect(log).not.toContain(BODY.slice(0, 20));
   });
 
-  it('gives up at attempt 3 with send.blocked mailer_error', async () => {
+  it('delivered "no": gives up at attempt 3 with send.blocked mailer_error', async () => {
     deps.now = () => IN_WINDOW[market];
     const s = await scenario(market);
     const mailboxId = market.toLowerCase();
-    const failing = new ThrowingMailer(mailboxId, 'connection reset');
+    const failing = new ThrowingMailer(mailboxId, '451 try again later', 'no');
     deps.integrations = { ...deps.integrations, mailers: new Map([[mailboxId, failing]]) };
 
     await run(s.draft.id, 2);
@@ -449,6 +504,104 @@ describe.each(MARKETS)('send processor: mailer failure (%s)', (market) => {
     const blocked = await activities(s.lead.id, 'send.blocked');
     expect(blocked).toHaveLength(1);
     expect(blocked[0]!.payload).toMatchObject({ reasons: ['mailer_error'] });
+  });
+});
+
+describe.each(MARKETS)('send processor: ambiguous mailer failure (%s)', (market) => {
+  const captureLog = () => {
+    const lines: string[] = [];
+    deps.logger = pino(
+      { level: 'info' },
+      new Writable({
+        write(chunk, _enc, cb) {
+          lines.push(String(chunk));
+          cb();
+        },
+      }),
+    );
+    return lines;
+  };
+
+  it.each(['unknown', 'plain'] as const)(
+    'delivered %s: no retry; the draft stays in sending with send_state_unknown',
+    async (delivered) => {
+      deps.now = () => IN_WINDOW[market];
+      const s = await scenario(market);
+      const mailboxId = market.toLowerCase();
+      const failing = new ThrowingMailer(
+        mailboxId,
+        `timeout after DATA for ${s.contact.email}`,
+        delivered,
+      );
+      deps.integrations = { ...deps.integrations, mailers: new Map([[mailboxId, failing]]) };
+      const lines = captureLog();
+
+      await run(s.draft.id);
+
+      expect(failing.calls).toBe(1);
+      expect(deps.enqueued).toEqual([]);
+      expect((await draftRow(s.draft.id)).status).toBe('sending');
+      expect(await outMessages(s.draft.id)).toHaveLength(0);
+      const blocked = await activities(s.lead.id, 'send.blocked');
+      expect(blocked).toHaveLength(1);
+      expect(blocked[0]!.payload).toEqual({
+        draftId: s.draft.id,
+        reasons: ['send_state_unknown'],
+      });
+      expect(await activities(s.lead.id, 'send.deferred')).toHaveLength(0);
+      const [l] = await deps.db.select().from(lead).where(eq(lead.id, s.lead.id));
+      expect(l?.stage).toBe('approved_to_contact');
+      const log = lines.join('');
+      expect(log).toContain('timeout after DATA');
+      expect(log).not.toContain(s.contact.email);
+      expect(log).not.toContain(BODY.slice(0, 20));
+
+      // Any later run (a duplicate or an old retry job) sends nothing.
+      await run(s.draft.id, 1);
+      expect(failing.calls).toBe(1);
+      expect((await draftRow(s.draft.id)).status).toBe('sending');
+    },
+  );
+
+  it('delivered then timed out: the recipient receives at most one message', async () => {
+    deps.now = () => IN_WINDOW[market];
+    const s = await scenario(market);
+    const mailboxId = market.toLowerCase();
+    const m = new DeliverThenTimeoutMailer(mailboxId, join(deps.tmpDir, 'fake-outbox'));
+    deps.integrations = { ...deps.integrations, mailers: new Map([[mailboxId, m]]) };
+
+    await run(s.draft.id);
+    // Whatever runs afterwards: the same job again, or retry jobs from an older attempt.
+    await run(s.draft.id);
+    for (const attempt of [1, 2, 3]) await run(s.draft.id, attempt);
+
+    const files = await outbox();
+    expect(files).toHaveLength(1);
+    expect(files.filter((f) => f.email.to === s.contact.email)).toHaveLength(1);
+    expect(m.inner.sent).toHaveLength(1);
+    expect(deps.enqueued).toEqual([]);
+    expect((await draftRow(s.draft.id)).status).toBe('sending');
+  });
+
+  it('a retry after a delivered "no" failure keeps the same Message-ID', async () => {
+    deps.now = () => IN_WINDOW[market];
+    const s = await scenario(market);
+    const mailboxId = market.toLowerCase();
+    const m = new FailOnceMailer(mailboxId, join(deps.tmpDir, 'fake-outbox'));
+    deps.integrations = { ...deps.integrations, mailers: new Map([[mailboxId, m]]) };
+
+    await run(s.draft.id);
+    expect(deps.enqueued.map((j) => j.opts?.jobId)).toEqual([`send.${s.draft.id}.r1`]);
+    await run(s.draft.id, 1);
+
+    const files = await outbox();
+    expect(files).toHaveLength(1);
+    const expected = `<${s.draft.id}@example.com>`;
+    expect(m.messageIds).toEqual([expected, expected]);
+    expect(files[0]!.result.rfcMessageId).toBe(expected);
+    const [msg] = await outMessages(s.draft.id);
+    expect(msg?.rfcMessageId).toBe(expected);
+    expect((await draftRow(s.draft.id)).status).toBe('sent');
   });
 });
 
