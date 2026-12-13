@@ -1,8 +1,8 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FakeMailer } from './fake-mailer';
+import { FakeMailer, MailerError, mailerDelivered, pinnedMessageId } from './fake-mailer';
 import type { FakeOutboxFile, OutboundEmail } from './types';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -72,5 +72,72 @@ describe('FakeMailer', () => {
     expect(m.sent).toHaveLength(2);
     expect(m.sent[0]!.result.threadId).toMatch(/^fake-thread-/);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it.each(['IN', 'US'] as const)(
+    'uses a pinned Message-ID header as the rfcMessageId (%s)',
+    async (country) => {
+      const cc = country.toLowerCase();
+      const m = new FakeMailer({ mailboxId: cc, outboxDir: null });
+      const id = pinnedMessageId(`draft-${cc}-1`, `outreach-${cc}@mail.agency.example`)!;
+      expect(id).toBe(`<draft-${cc}-1@mail.agency.example>`);
+      const a = await m.send({
+        ...email(country),
+        headers: { ...email(country).headers, 'Message-ID': id },
+      });
+      const b = await m.send({
+        ...email(country),
+        headers: { ...email(country).headers, 'message-id': id },
+      });
+      expect(a.rfcMessageId).toBe(id);
+      expect(b.rfcMessageId).toBe(id);
+      // A malformed pin is ignored and a fresh id is generated.
+      const c = await m.send({ ...email(country), headers: { 'Message-ID': 'not an id' } });
+      expect(c.rfcMessageId).toMatch(new RegExp(`^<${UUID}@mail\\.agency\\.example>$`));
+    },
+  );
+
+  it.each(['IN', 'US'] as const)(
+    'a failed outbox write is a MailerError with delivered "no" (%s)',
+    async (country) => {
+      const cc = country.toLowerCase();
+      // A file where the outbox directory should be: mkdir fails, nothing is written.
+      writeFileSync(join(dir, 'blocked'), 'x');
+      const m = new FakeMailer({ mailboxId: cc, outboxDir: join(dir, 'blocked') });
+      const err = await m.send(email(country)).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(MailerError);
+      expect((err as MailerError).delivered).toBe('no');
+      expect(String((err as Error).message)).not.toContain('@');
+      expect(m.sent).toEqual([]);
+    },
+  );
+});
+
+describe('MailerError', () => {
+  it('carries delivered and is an Error', () => {
+    const no = new MailerError('rejected', { delivered: 'no' });
+    const unknown = new MailerError('timed out', { delivered: 'unknown', cause: new Error('x') });
+    expect(no).toBeInstanceOf(Error);
+    expect(no.name).toBe('MailerError');
+    expect(no.delivered).toBe('no');
+    expect(unknown.delivered).toBe('unknown');
+    expect(unknown.cause).toBeInstanceOf(Error);
+  });
+
+  it('mailerDelivered: MailerError keeps its value; anything else is "unknown"', () => {
+    expect(mailerDelivered(new MailerError('a', { delivered: 'no' }))).toBe('no');
+    expect(mailerDelivered(new MailerError('b', { delivered: 'unknown' }))).toBe('unknown');
+    expect(mailerDelivered(new Error('connection reset'))).toBe('unknown');
+    expect(mailerDelivered(Object.assign(new Error('x'), { delivered: 'no' }))).toBe('unknown');
+    expect(mailerDelivered('boom')).toBe('unknown');
+    expect(mailerDelivered(undefined)).toBe('unknown');
+  });
+
+  it('pinnedMessageId: <key@sending-domain>, null when the from address has no domain', () => {
+    expect(pinnedMessageId('draft-1', 'Outreach <Outreach-US@US.Mail.Agency.example>')).toBe(
+      '<draft-1@us.mail.agency.example>',
+    );
+    expect(pinnedMessageId('draft-1', 'no-domain')).toBeNull();
+    expect(pinnedMessageId('bad key', 'a@b.example')).toBeNull();
   });
 });
