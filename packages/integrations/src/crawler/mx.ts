@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: Task 12 implements this */
-import { NotImplementedError } from '../not-implemented';
+import { promises as dns } from 'node:dns';
 import type { MxResolver } from './types';
 
 export class DnsMxResolver implements MxResolver {
@@ -7,13 +6,23 @@ export class DnsMxResolver implements MxResolver {
     private readonly o: { resolveMx?: (d: string) => Promise<{ exchange: string }[]> } = {},
   ) {}
   async hasMx(domain: string): Promise<boolean | null> {
-    throw new NotImplementedError('DnsMxResolver.hasMx');
+    const resolve = this.o.resolveMx ?? ((d: string) => dns.resolveMx(d));
+    try {
+      return (await resolve(domain)).length > 0;
+    } catch (err) {
+      const code = (err as { code?: unknown }).code;
+      if (code === 'ENOTFOUND' || code === 'ENODATA') return false;
+      return null;
+    }
   }
 }
 
 export class FakeMxResolver implements MxResolver {
-  constructor(private readonly o: { noMx?: string[] } = {}) {}
+  private readonly noMx: Set<string>;
+  constructor(o: { noMx?: string[] } = {}) {
+    this.noMx = new Set((o.noMx ?? []).map((d) => d.toLowerCase()));
+  }
   async hasMx(domain: string): Promise<boolean | null> {
-    throw new NotImplementedError('FakeMxResolver.hasMx');
+    return !this.noMx.has(domain.toLowerCase());
   }
 }
