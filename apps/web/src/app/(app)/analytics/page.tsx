@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/placeholder-page';
+import { AnalyticsView } from '@/components/analytics/analytics-view';
 
-export default function Page() {
-  return <PlaceholderPage section="analytics" />;
+export default function AnalyticsPage() {
+  return <AnalyticsView />;
 }
