@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Redis } from 'ioredis';
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +12,7 @@ import { FixtureSiteFetcher } from './crawler/fixture-fetcher';
 import { FakeMxResolver } from './crawler/mx';
 import {
   IntegrationConfigError,
+  chromiumInstalled,
   createIntegrations,
   integrationKeyStatus,
   loadIntegrationEnv,
@@ -66,13 +70,25 @@ describe('createIntegrations', () => {
     expect(i.pollers.get('us')).toBeInstanceOf(FakeMailboxPoller);
   });
 
-  it('uses the offline Playwright renderer when browsers are configured, else FakeRenderer', () => {
-    const withPath = createIntegrations({ PLAYWRIGHT_BROWSERS_PATH: '/opt/pw-browsers' }, deps);
-    expect(withPath.renderer).toBeInstanceOf(PlaywrightRenderer);
-    const i = createIntegrations({}, deps);
-    expect(i.renderer instanceof PlaywrightRenderer || i.renderer instanceof FakeRenderer).toBe(
-      true,
-    );
+  it('uses the offline Playwright renderer only when a Chromium executable exists', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pw-browsers-'));
+    try {
+      expect(chromiumInstalled(dir)).toBe(false);
+      expect(createIntegrations({ PLAYWRIGHT_BROWSERS_PATH: dir }, deps).renderer).toBeInstanceOf(
+        FakeRenderer,
+      );
+      expect(
+        createIntegrations({ PLAYWRIGHT_BROWSERS_PATH: '/nonexistent/pw' }, deps).renderer,
+      ).toBeInstanceOf(FakeRenderer);
+      mkdirSync(join(dir, 'chromium-1234', 'chrome-linux'), { recursive: true });
+      writeFileSync(join(dir, 'chromium-1234', 'chrome-linux', 'chrome'), '');
+      expect(chromiumInstalled(dir)).toBe(true);
+      expect(createIntegrations({ PLAYWRIGHT_BROWSERS_PATH: dir }, deps).renderer).toBeInstanceOf(
+        PlaywrightRenderer,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('treats the empty .env.example values as unset', () => {

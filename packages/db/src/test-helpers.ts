@@ -84,3 +84,16 @@ export async function setupTestDatabase(name = 'leadgen_test'): Promise<void> {
     await pool.end();
   }
 }
+
+/** REDIS_URL (or the local default) with TEST_REDIS_DB (an integer 0–15) as its database index, when set. */
+export function testRedisUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const url = new URL(env.REDIS_URL || 'redis://127.0.0.1:6379');
+  const db = env.TEST_REDIS_DB;
+  if (db !== undefined && db !== '') {
+    if (!/^\d+$/.test(db) || Number(db) > 15) {
+      throw new Error(`TEST_REDIS_DB must be a Redis database index from 0 to 15, got "${db}"`);
+    }
+    url.pathname = `/${Number(db)}`;
+  }
+  return url.toString();
+}

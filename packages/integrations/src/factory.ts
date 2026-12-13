@@ -198,11 +198,34 @@ function defaultBrowsersPath(): string {
   return join(homedir(), '.cache', 'ms-playwright');
 }
 
-/** True when a Playwright Chromium build is installed in `dir` (default: Playwright's cache). */
+const CHROMIUM_BINARIES = new Set([
+  'chrome',
+  'chrome.exe',
+  'headless_shell',
+  'headless_shell.exe',
+  'Chromium',
+]);
+
+/** True when a Playwright Chromium executable exists under `dir` (default: Playwright's cache). */
 export function chromiumInstalled(dir = defaultBrowsersPath()): boolean {
+  // A runtime lookup outside the app: keep Next.js file tracing out of it.
+  const find = (d: string, depth: number): boolean => {
+    let entries;
+    try {
+      entries = readdirSync(/*turbopackIgnore: true*/ d, { withFileTypes: true });
+    } catch {
+      return false;
+    }
+    return entries.some((e) =>
+      e.isDirectory()
+        ? depth > 0 && find(join(d, e.name), depth - 1)
+        : CHROMIUM_BINARIES.has(e.name),
+    );
+  };
   try {
-    // A runtime lookup outside the app: keep Next.js file tracing out of it.
-    return readdirSync(/*turbopackIgnore: true*/ dir).some((n) => n.startsWith('chromium'));
+    return readdirSync(/*turbopackIgnore: true*/ dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && e.name.startsWith('chromium'))
+      .some((e) => find(join(dir, e.name), 4));
   } catch {
     return false;
   }
@@ -274,7 +297,7 @@ export function createIntegrations(env: EnvInput, deps: IntegrationDeps): Integr
   const live = e.SITE_FETCH_MODE === 'live';
   const renderer: PageRenderer = live
     ? new PlaywrightRenderer({ userAgent })
-    : e.PLAYWRIGHT_BROWSERS_PATH || chromiumInstalled()
+    : chromiumInstalled(e.PLAYWRIGHT_BROWSERS_PATH || undefined)
       ? new PlaywrightRenderer({ userAgent, offline: true })
       : new FakeRenderer();
 

@@ -5,7 +5,7 @@ import { Redis } from 'ioredis';
 import type { Role } from '@leadgen/core/domain';
 import { MemoryUsageTracker } from '@leadgen/core/usage';
 import type { Db } from '@leadgen/db';
-import { insertUser } from '@leadgen/db/testing';
+import { insertUser, testRedisUrl } from '@leadgen/db/testing';
 import {
   createIntegrations,
   createLogger,
@@ -71,7 +71,7 @@ export async function createTestCaller(o: {
           {
             usage,
             // Never connects: no fake adapter touches Redis.
-            redis: new Redis({ lazyConnect: true, keyPrefix: 'leadgen:test:' }),
+            redis: new Redis(testRedisUrl(), { lazyConnect: true, keyPrefix: 'leadgen:test:' }),
             logger,
             dataDir: mkdtempSync(join(tmpdir(), 'leadgen-web-test-')),
             mailboxes: [],

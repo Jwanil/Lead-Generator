@@ -5,6 +5,7 @@ export {
   setupTestDatabase,
   testDatabaseUrlFor,
   testDbName,
+  testRedisUrl,
 } from '../test-helpers';
 export * from './reset';
 export * from './factories';

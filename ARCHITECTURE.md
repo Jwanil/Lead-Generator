@@ -394,7 +394,7 @@ Rules for the Claude Code adapter:
 
 **v1 is English only.** Outbound drafts are always `language = 'en'`. What v1 still does so translation is a switch-on later:
 
-- **UI**: every string lives in `next-intl` message files (`messages/en.json`), no hard-coded text; numbers, currencies (INR, USD), dates and phone numbers are formatted by locale.
+- **UI**: every string lives in `next-intl` message files (`apps/web/messages/en/<Namespace>.json`), no hard-coded text; numbers, currencies (INR, USD), dates and phone numbers are formatted by locale.
 - **Data**: `company.site_language`, `message.language`, `message.detected_language`, `draft.language` and `draft.source_draft_id` exist from the first migration.
 - **Inbound**: replies in other languages (e.g. Hindi, Hinglish, Spanish) are still classified by Claude, which reads them natively. The reply is flagged `non_english` in the inbox so a person checks it; our answer stays in English.
 - **Prompts**: drafting prompts take a `target_language` parameter fixed to `en` in v1.

@@ -5,7 +5,7 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { DEFAULT_API_BUDGETS, MemoryUsageTracker, type ApiBudgets } from '@leadgen/core/usage';
 import type { Db } from '@leadgen/db';
-import { TEST_COMPANY_DETAILS, createTestDb } from '@leadgen/db/testing';
+import { TEST_COMPANY_DETAILS, createTestDb, testRedisUrl } from '@leadgen/db/testing';
 import {
   createIntegrations,
   createRecordingEnqueue,
@@ -15,6 +15,7 @@ import {
   type JobPayloads,
   type QueueName,
 } from '@leadgen/integrations';
+import { FakeRenderer } from '@leadgen/integrations/audit';
 import type { Processor, WorkerConfig, WorkerDeps } from './deps';
 
 export type { EnqueuedJob } from '@leadgen/integrations';
@@ -37,18 +38,7 @@ export const TEST_WORKER_CONFIG: WorkerConfig = {
   siteFetchMode: 'fake',
 };
 
-/** REDIS_URL with TEST_REDIS_DB (an integer 0–15) as its database index, when set. */
-export function testRedisUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const url = new URL(env.REDIS_URL || 'redis://127.0.0.1:6379');
-  const db = env.TEST_REDIS_DB;
-  if (db !== undefined && db !== '') {
-    if (!/^\d+$/.test(db) || Number(db) > 15) {
-      throw new Error(`TEST_REDIS_DB must be a Redis database index from 0 to 15, got "${db}"`);
-    }
-    url.pathname = `/${Number(db)}`;
-  }
-  return url.toString();
-}
+export { testRedisUrl };
 
 export interface TestWorkerDeps extends WorkerDeps {
   enqueued: EnqueuedJob[];
@@ -90,6 +80,8 @@ export async function createTestWorkerDeps(
   const usage = new MemoryUsageTracker(o.budgets ?? DEFAULT_API_BUDGETS, () => holder.now());
   const integrations: Integrations = {
     ...createIntegrations({}, { usage, redis, logger, dataDir: tmpDir, mailboxes: TEST_MAILBOXES }),
+    // Never the machine's real Chromium: tests pass a renderer explicitly when they want one.
+    renderer: new FakeRenderer(),
     ...o.integrations,
   };
   const deps: TestWorkerDeps = {
