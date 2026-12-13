@@ -88,10 +88,9 @@ export function checkSendable(x: SendContext): SendableResult {
   if (x.killSwitch !== false) r.push('kill_switch');
   if (!x.mailbox) r.push('no_mailbox');
   else if (x.mailbox.paused) r.push('mailbox_paused');
-  if (x.campaign?.status === 'paused') r.push('campaign_paused');
-  // An archived campaign is at least as stopped as a paused one: it blocks first touches and
-  // follow-ups, but a reply still goes out because the lead wrote to us.
-  else if (x.campaign?.status === 'archived' && kind !== 'reply') r.push('campaign_paused');
+  // An archived campaign behaves exactly like a paused one, replies included.
+  if (x.campaign?.status === 'paused' || x.campaign?.status === 'archived')
+    r.push('campaign_paused');
 
   const p = x.policy;
   if (!p) r.push('no_policy');

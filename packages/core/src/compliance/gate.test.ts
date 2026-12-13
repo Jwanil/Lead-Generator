@@ -419,7 +419,7 @@ describe.each(MARKETS)('kill switch and pauses (%s)', (m) => {
     expect(reasons(ctx)).toEqual(['campaign_paused']);
   });
 
-  it.each(['first_touch', 'follow_up'] as const)(
+  it.each(['first_touch', 'follow_up', 'reply'] as const)(
     'campaign archived blocks a %s at the draft and send stages',
     (kind) => {
       for (const stage of ['draft', 'send'] as const) {
@@ -434,14 +434,6 @@ describe.each(MARKETS)('kill switch and pauses (%s)', (m) => {
       expect(() => assertSendable(ctx)).toThrow(NotSendableError);
     },
   );
-
-  it('campaign archived lets a reply through at both stages', () => {
-    for (const stage of ['draft', 'send'] as const) {
-      const ctx = baseContext(m, { kind: 'reply', stage });
-      ctx.campaign!.status = 'archived';
-      expect(checkSendable(ctx)).toEqual({ ok: true });
-    }
-  });
 
   it('no campaign is fine (manual lead)', () => {
     const ctx = baseContext(m);
