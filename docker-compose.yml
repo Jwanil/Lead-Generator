@@ -1,0 +1,108 @@
+# Local-only stack. Every published port binds 127.0.0.1 (override the host side with
+# POSTGRES_PORT / REDIS_PORT / WEB_PORT if one is taken). Secrets come from .env.local,
+# never from the image.
+#
+# `docker compose up -d` starts only postgres and redis (what `pnpm dev` needs). migrate, web
+# and worker are in the `app` profile, which `pnpm start` (scripts/start.sh) enables.
+x-app: &app
+  build: .
+  image: leadgen-app
+  profiles: ['app']
+  # Run as the host user so files written to ./data are owned by you (scripts/start.sh exports these).
+  user: '${HOST_UID:-1000}:${HOST_GID:-1000}'
+  env_file:
+    - path: .env.local
+      required: false
+  environment: &app-env # Service hostnames win over any 127.0.0.1 values in .env.local.
+    NODE_ENV: production
+    DATABASE_URL: postgres://leadgen:leadgen@postgres:5432/leadgen
+    REDIS_URL: redis://redis:6379
+    DATA_DIR: /app/data
+    TURBO_TELEMETRY_DISABLED: '1'
+    AUTH_TRUST_HOST: 'true'
+    # Next listens on 0.0.0.0 in the container, so without this Auth.js builds redirects
+    # to http://0.0.0.0:3000 instead of the address the browser actually uses.
+    AUTH_URL: 'http://127.0.0.1:${WEB_PORT:-3000}'
+    # Containers would otherwise run in UTC. scripts/start.sh passes the host's zone.
+    TZ: ${TZ:-UTC}
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: leadgen
+      POSTGRES_PASSWORD: leadgen
+      POSTGRES_DB: leadgen
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Creates leadgen_test on a fresh volume.
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U leadgen -d leadgen']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ['pnpm', 'db:migrate']
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3000}:3000'
+    volumes:
+      # HOST_DATA_DIR: DATA_DIR from .env.local resolved by scripts/start.sh (default ./data).
+      - ${HOST_DATA_DIR:-./data}:/app/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  worker:
+    <<: *app
+    command: ['pnpm', '--filter', '@leadgen/worker', 'start']
+    volumes:
+      - ${HOST_DATA_DIR:-./data}:/app/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:

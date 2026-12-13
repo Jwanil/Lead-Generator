@@ -1,0 +1,22 @@
+# Never bake secrets, local state or build output into the image.
+# Patterns use ** so nested files (e.g. apps/web/.env.local) are excluded too.
+.git
+.superpowers
+.turbo
+**/node_modules
+**/.next
+**/dist
+**/coverage
+data
+**/data
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.tsbuildinfo
+**/playwright-report
+**/test-results
+docs
+docker
+*.md

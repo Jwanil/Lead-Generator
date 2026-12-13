@@ -1,0 +1,38 @@
+{
+  "name": "leadgen",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "TURBO_TELEMETRY_DISABLED=1 turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "start": "bash scripts/start.sh",
+    "stop": "bash scripts/stop.sh",
+    "dev:deps": "bash scripts/dev-deps.sh",
+    "backup": "bash scripts/backup.sh",
+    "restore": "bash scripts/restore.sh",
+    "db:generate": "pnpm --filter @leadgen/db db:generate",
+    "db:migrate": "pnpm --filter @leadgen/db db:migrate",
+    "db:seed": "pnpm --filter @leadgen/db db:seed",
+    "test:e2e": "turbo run test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "prettier": "3.10.2",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

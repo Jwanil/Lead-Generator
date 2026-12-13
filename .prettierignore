@@ -1,0 +1,12 @@
+node_modules
+.turbo
+.next
+dist
+coverage
+data
+playwright-report
+test-results
+pnpm-lock.yaml
+.superpowers
+*.md
+apps/web/next-env.d.ts
