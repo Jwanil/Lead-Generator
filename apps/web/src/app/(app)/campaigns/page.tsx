@@ -1,5 +1,10 @@
-import { PlaceholderPage } from '@/components/placeholder-page';
+import { CampaignsView } from '@/components/campaigns/campaigns-view';
+import { auth } from '@/auth';
 
-export default function Page() {
-  return <PlaceholderPage section="campaigns" />;
+export const dynamic = 'force-dynamic';
+
+export default async function CampaignsPage() {
+  const session = await auth();
+  const role = session?.user?.role;
+  return <CampaignsView canEdit={role === 'admin' || role === 'reviewer'} />;
 }
