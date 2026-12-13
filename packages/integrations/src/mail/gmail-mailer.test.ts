@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryUsageTracker } from '@leadgen/core/usage';
 import { GOOGLE_TOKEN_URL, GoogleOAuth } from '../google/oauth';
 import { server } from '../testing/msw';
+import { MailerError } from './errors';
 import { GMAIL_SEND_URL, GmailMailer } from './gmail-mailer';
 import type { OutboundEmail } from './types';
 
@@ -207,6 +208,173 @@ describe('GmailMailer', () => {
       } finally {
         warn.mockRestore();
       }
+    },
+  );
+});
+
+describe('GmailMailer: delivered classification', () => {
+  const fail = (m: GmailMailer, e: OutboundEmail) =>
+    m.send(e).catch((err: unknown) => err) as Promise<MailerError>;
+
+  it.each(['IN', 'US'] as const)(
+    'a 4xx response is MailerError delivered "no" and is not retried (%s)',
+    async (country) => {
+      for (const status of [400, 403, 429]) {
+        let calls = 0;
+        server.use(
+          tokenHandler(['secret-access-4xx']),
+          http.post(SEND_URL, () => {
+            calls++;
+            return HttpResponse.json({ error: { code: status, status: 'REJECTED' } }, { status });
+          }),
+        );
+        const err = await fail(mailer(country).m, email(country));
+        expect(calls).toBe(1);
+        expect(err).toBeInstanceOf(MailerError);
+        expect(err.delivered).toBe('no');
+        expect(err.message).toContain(`HTTP ${status}`);
+        expect(err.message).not.toContain('secret-access');
+        expect(err.message).not.toContain('@');
+      }
+    },
+  );
+
+  it.each(['IN', 'US'] as const)(
+    'a second 401 after the refresh is delivered "no" (%s)',
+    async (country) => {
+      server.use(
+        tokenHandler(['a', 'b']),
+        http.post(SEND_URL, () =>
+          HttpResponse.json({ error: { status: 'UNAUTHENTICATED' } }, { status: 401 }),
+        ),
+      );
+      const err = await fail(mailer(country).m, email(country));
+      expect(err).toBeInstanceOf(MailerError);
+      expect(err.delivered).toBe('no');
+    },
+  );
+
+  it.each(['IN', 'US'] as const)(
+    'a 5xx response is delivered "unknown" and is not retried (%s)',
+    async (country) => {
+      for (const status of [500, 502, 503]) {
+        let calls = 0;
+        server.use(
+          tokenHandler(['access-5xx']),
+          http.post(SEND_URL, () => {
+            calls++;
+            return HttpResponse.json({ error: { status: 'BACKEND_ERROR' } }, { status });
+          }),
+        );
+        const { m, usage } = mailer(country);
+        const err = await fail(m, email(country));
+        expect(calls).toBe(1);
+        expect(err).toBeInstanceOf(MailerError);
+        expect(err.delivered).toBe('unknown');
+        expect(err.message).toContain(`HTTP ${status}`);
+        expect(usage.records).toEqual([]);
+      }
+    },
+  );
+
+  it.each(['IN', 'US'] as const)(
+    'a network error on the send request is delivered "unknown" (%s)',
+    async (country) => {
+      let calls = 0;
+      server.use(
+        tokenHandler(['access-net']),
+        http.post(SEND_URL, () => {
+          calls++;
+          return HttpResponse.error();
+        }),
+      );
+      const err = await fail(mailer(country).m, email(country));
+      expect(calls).toBe(1);
+      expect(err).toBeInstanceOf(MailerError);
+      expect(err.delivered).toBe('unknown');
+    },
+  );
+
+  it.each(['IN', 'US'] as const)(
+    'a network error on the retry after a 401 is delivered "unknown" (%s)',
+    async (country) => {
+      let calls = 0;
+      server.use(
+        tokenHandler(['stale', 'fresh']),
+        http.post(SEND_URL, () => {
+          calls++;
+          return calls === 1
+            ? HttpResponse.json({ error: { status: 'UNAUTHENTICATED' } }, { status: 401 })
+            : HttpResponse.error();
+        }),
+      );
+      const err = await fail(mailer(country).m, email(country));
+      expect(calls).toBe(2);
+      expect(err.delivered).toBe('unknown');
+    },
+  );
+
+  it.each(['IN', 'US'] as const)(
+    'a failed token refresh sends nothing and is delivered "no" (%s)',
+    async (country) => {
+      let calls = 0;
+      server.use(
+        http.post(GOOGLE_TOKEN_URL, () =>
+          HttpResponse.json({ error: 'invalid_grant' }, { status: 400 }),
+        ),
+        http.post(SEND_URL, () => {
+          calls++;
+          return HttpResponse.json({ id: 'never' });
+        }),
+      );
+      const err = await fail(mailer(country).m, email(country));
+      expect(calls).toBe(0);
+      expect(err).toBeInstanceOf(MailerError);
+      expect(err.delivered).toBe('no');
+      expect(err.message).not.toContain(`fake-refresh-${country}`);
+    },
+  );
+
+  it.each(['IN', 'US'] as const)(
+    'a failed usage record after a 2xx still returns the result (%s)',
+    async (country) => {
+      server.use(
+        tokenHandler(['access-usage']),
+        http.post(SEND_URL, () => HttpResponse.json({ id: `gm-${country}`, threadId: 't' })),
+      );
+      const { m, usage } = mailer(country);
+      usage.record = () => Promise.reject(new Error('usage store down'));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      try {
+        const r = await m.send(email(country));
+        expect(r.providerMsgId).toBe(`gm-${country}`);
+        expect(warn).toHaveBeenCalledTimes(1);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
+
+  it.each(['IN', 'US'] as const)(
+    'uses a pinned Message-ID header for the MIME and the result (%s)',
+    async (country) => {
+      const cc = country.toLowerCase();
+      const raws: string[] = [];
+      server.use(
+        tokenHandler(['access-pin']),
+        http.post(SEND_URL, async ({ request }) => {
+          raws.push(((await request.json()) as { raw: string }).raw);
+          return HttpResponse.json({ id: `gm-pin-${cc}` });
+        }),
+      );
+      const id = `<draft-${cc}@${cc}.mail.agency.example>`;
+      const { m } = mailer(country);
+      const e = { ...email(country), headers: { ...email(country).headers, 'Message-ID': id } };
+      const a = await m.send(e);
+      const b = await m.send(e);
+      expect(a.rfcMessageId).toBe(id);
+      expect(b.rfcMessageId).toBe(id);
+      for (const raw of raws) expect((await simpleParser(decodeRaw(raw))).messageId).toBe(id);
     },
   );
 });
