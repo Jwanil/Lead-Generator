@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 import { E2E_EMAIL, E2E_PASSWORD } from './constants';
 // Visible copy comes from the same message files the app renders, so copy edits do not break this test.
 import { messages } from './helpers/messages';
+import { resetE2eState } from './helpers/db';
+
+test.beforeAll(resetE2eState);
 
 test('unauthenticated visit to / redirects to the sign-in page', async ({ page }) => {
   await page.goto('/');

@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './helpers/auth';
 import { messages } from './helpers/messages';
+import { resetE2eState } from './helpers/db';
+
+test.beforeAll(resetE2eState);
 
 const t = messages.Compliance;
 

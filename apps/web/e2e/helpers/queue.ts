@@ -1,11 +1,5 @@
 import { Redis } from 'ioredis';
-import {
-  createEnqueue,
-  type EnqueueOptions,
-  type JobNames,
-  type JobPayloads,
-  type QueueName,
-} from '@leadgen/integrations';
+import type { EnqueueOptions, JobNames, JobPayloads, QueueName } from '@leadgen/integrations';
 import { E2E_REDIS_URL } from '../constants';
 
 /** Adds one job to the e2e Redis, as the web or a schedule would. Run drainWorker() after. */
@@ -15,6 +9,9 @@ export async function enqueueJob<Q extends QueueName>(
   data: JobPayloads[Q],
   opts?: EnqueueOptions,
 ): Promise<void> {
+  // Loaded lazily: the package root pulls in JSON fixtures that Playwright's loader cannot
+  // import, which would break the helpers barrel for every spec.
+  const { createEnqueue } = await import('@leadgen/integrations');
   const redis = new Redis(E2E_REDIS_URL, { maxRetriesPerRequest: null });
   const enqueue = createEnqueue(redis);
   try {

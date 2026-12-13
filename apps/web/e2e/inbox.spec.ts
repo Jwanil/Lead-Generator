@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { insertCompanyLead, insertMessage } from '@leadgen/db/testing';
-import { closeE2eDb, e2eDb } from './helpers/db';
+import { closeE2eDb, e2eDb, resetE2eState } from './helpers/db';
 import { signIn } from './helpers/auth';
 import { messages } from './helpers/messages';
 
 const t = messages.Inbox;
+
+test.beforeAll(resetE2eState);
 
 test.afterAll(async () => {
   await closeE2eDb();
