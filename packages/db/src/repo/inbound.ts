@@ -77,6 +77,28 @@ export async function inboundExists(
   return row !== undefined;
 }
 
+/** A stored inbound message that was recorded as a hard bounce, else null. */
+export async function storedHardBounce(
+  db: DbOrTx,
+  mailboxId: string,
+  providerMsgId: string,
+): Promise<{ messageId: string; leadId: string; contactId: string | null } | null> {
+  const [row] = await db
+    .select({ id: message.id, leadId: message.leadId, contactId: message.contactId })
+    .from(message)
+    .where(
+      and(
+        eq(message.mailboxId, mailboxId),
+        eq(message.providerMsgId, providerMsgId),
+        eq(message.direction, 'in'),
+        eq(message.isBounce, true),
+        eq(message.bounceType, 'hard'),
+      ),
+    )
+    .limit(1);
+  return row ? { messageId: row.id, leadId: row.leadId, contactId: row.contactId } : null;
+}
+
 /**
  * The id of an already stored inbound message that went down the normal reply path (it has an
  * `email.received` activity) but has no classification yet, else null. The worker re-enqueues

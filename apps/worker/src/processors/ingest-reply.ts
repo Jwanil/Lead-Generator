@@ -28,6 +28,7 @@ import {
   outboundToContact,
   ownAddresses,
   pendingClassification,
+  storedHardBounce,
   rejectOpenDrafts,
   saveMailboxCursor,
 } from '@leadgen/db/repo/inbound';
@@ -207,16 +208,18 @@ async function leadsOf(tx: DbOrTx, email: string, extra: string | null): Promise
 async function suppressAndClose(
   tx: DbOrTx,
   a: {
-    email: string;
+    emails: string[];
     reason: 'unsubscribed' | 'complaint';
     contactStatus: 'unsubscribed' | 'do_not_contact';
     leadIds: string[];
     messageId: string | null;
   },
 ): Promise<void> {
-  await addSuppression(tx, { email: a.email, reason: a.reason });
-  for (const id of await contactIdsWithEmail(tx, a.email)) {
-    await escalateContactStatus(tx, id, a.contactStatus);
+  for (const email of a.emails) {
+    await addSuppression(tx, { email, reason: a.reason });
+    for (const id of await contactIdsWithEmail(tx, email)) {
+      await escalateContactStatus(tx, id, a.contactStatus);
+    }
   }
   for (const leadId of a.leadIds) {
     await applyStageEvent(tx, { leadId, event: 'unsubscribed', actor: 'system', reason: a.reason });
@@ -257,7 +260,7 @@ async function complaint(tx: DbOrTx, c: Ctx, e: InboundEmail): Promise<Pending[]
   });
   if (!messageId) return [];
   await suppressAndClose(tx, {
-    email: t.email,
+    emails: [t.email],
     reason: 'complaint',
     contactStatus: 'do_not_contact',
     leadIds: await leadsOf(tx, t.email, t.leadId),
@@ -268,6 +271,39 @@ async function complaint(tx: DbOrTx, c: Ctx, e: InboundEmail): Promise<Pending[]
 
 /** A permanent code in a free-text bounce (5.x.x enhanced status, or SMTP 550-554). */
 const PERMANENT_TEXT = /\b5\.\d{1,3}\.\d{1,3}\b|\b55[0-4]\b/;
+
+/** Rescore and, for a bounced first touch, draft to another contact. Ids make it idempotent. */
+async function bounceJobs(
+  tx: DbOrTx,
+  messageId: string,
+  leadId: string,
+  contactId: string | null,
+): Promise<Pending[]> {
+  const jobs: Pending[] = [
+    (d) =>
+      d.enqueue(
+        'score',
+        'lead',
+        { leadId, trigger: 'bounce', messageId },
+        { jobId: `score.bounce.${messageId}` },
+      ),
+  ];
+  const sent = contactId ? await outboundToContact(tx, leadId, contactId) : null;
+  if (contactId && sent?.firstTouch) {
+    const other = await otherEligibleContact(tx, leadId, contactId);
+    if (other) {
+      jobs.push((d) =>
+        d.enqueue(
+          'draft',
+          'create',
+          { leadId, kind: 'follow_up', contactId: other, reason: 'bounce_retry' },
+          { jobId: `draft.bounce.${leadId}.${other}` },
+        ),
+      );
+    }
+  }
+  return jobs;
+}
 
 async function bounce(
   tx: DbOrTx,
@@ -300,30 +336,7 @@ async function bounce(
   for (const id of await contactIdsWithEmail(tx, t.email)) {
     await escalateContactStatus(tx, id, 'bounced');
   }
-  const jobs: Pending[] = [
-    (d) =>
-      d.enqueue(
-        'score',
-        'lead',
-        { leadId: t.leadId, trigger: 'bounce', messageId },
-        { jobId: `score.bounce.${messageId}` },
-      ),
-  ];
-  const sent = await outboundToContact(tx, t.leadId, t.contactId);
-  if (sent?.firstTouch) {
-    const other = await otherEligibleContact(tx, t.leadId, t.contactId);
-    if (other) {
-      jobs.push((d) =>
-        d.enqueue(
-          'draft',
-          'create',
-          { leadId: t.leadId, kind: 'follow_up', contactId: other, reason: 'bounce_retry' },
-          { jobId: `draft.bounce.${t.leadId}.${other}` },
-        ),
-      );
-    }
-  }
-  return jobs;
+  return bounceJobs(tx, messageId, t.leadId, t.contactId);
 }
 
 async function unsubscribe(tx: DbOrTx, c: Ctx, e: InboundEmail): Promise<Pending[]> {
@@ -343,9 +356,21 @@ async function unsubscribe(tx: DbOrTx, c: Ctx, e: InboundEmail): Promise<Pending
     });
     if (!messageId) return [];
   }
-  const leadIds = await leadsOf(tx, sender, match?.leadId ?? null);
+  // A thread match to a contact we mailed at another address (a forward, a colleague) also
+  // suppresses that contact: they are who we mailed, and the opt-out was made in our thread.
+  const emails = [sender];
+  if (match && match.via !== 'from' && match.contactId) {
+    const mailed = bareAddress(await contactEmail(tx, match.contactId));
+    if (mailed && !c.own.has(mailed) && !emails.includes(mailed)) emails.push(mailed);
+  }
+  const leadIds = [
+    ...new Set([
+      ...(match ? [match.leadId] : []),
+      ...(await Promise.all(emails.map((x) => leadsOf(tx, x, null)))).flat(),
+    ]),
+  ];
   await suppressAndClose(tx, {
-    email: sender,
+    emails,
     reason: 'unsubscribed',
     contactStatus: 'unsubscribed',
     leadIds,
@@ -401,6 +426,9 @@ async function reply(tx: DbOrTx, c: Ctx, e: InboundEmail): Promise<Pending[]> {
 
 async function ingestOne(tx: DbOrTx, c: Ctx, e: InboundEmail): Promise<Pending[]> {
   if (await inboundExists(tx, c.box.id, e.providerMsgId)) {
+    // Delivered again: re-queue the jobs a failed enqueue may have lost (job ids dedupe).
+    const hb = await storedHardBounce(tx, c.box.id, e.providerMsgId);
+    if (hb) return bounceJobs(tx, hb.messageId, hb.leadId, hb.contactId);
     // Delivered again: nothing to store; re-queue a classification that may have been lost.
     const pending = await pendingClassification(tx, c.box.id, e.providerMsgId);
     return pending ? [classifyJob(pending)] : [];

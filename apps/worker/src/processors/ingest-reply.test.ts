@@ -323,6 +323,22 @@ describe.each(MARKETS)('unsubscribes ($preset)', (m) => {
     expect(deps.enqueued).toHaveLength(0);
   });
 
+  it('an in-thread unsubscribe from another address also suppresses the contact we mailed', async () => {
+    const a = await contacted(m);
+    const personal = `personal-${uniq()}@gmail.example`;
+    await once(m.mailboxId, [
+      inbound({ from: personal, subject: 'unsubscribe', inReplyTo: a.out.rfcMessageId }),
+    ]);
+    expect((await suppressed(personal)).map((s) => s.reason)).toEqual(['unsubscribed']);
+    expect((await suppressed(a.contact.email)).map((s) => s.reason)).toEqual(['unsubscribed']);
+    expect((await contactRow(a.contact.id)).status).toBe('unsubscribed');
+    expect((await leadRow(a.lead.id)).stage).toBe('lost');
+    expect(await acts(a.lead.id, 'suppressed')).toHaveLength(1);
+    // Never a whole domain.
+    expect(await suppressed(`other@${a.company.domain}`)).toHaveLength(0);
+    expect(jobsOn('classify-reply')).toHaveLength(0);
+  });
+
   it('never suppresses one of our own mailbox addresses', async () => {
     const own = `outreach-${m.mailboxId}@example.com`;
     const before = (await suppressed(own)).length;
@@ -368,6 +384,33 @@ describe.each(MARKETS)('bounces ($preset)', (m) => {
     ]);
     expect(jobsOn('classify-reply')).toHaveLength(0);
     expect((await leadRow(a.lead.id)).stage).toBe('contacted');
+  });
+
+  it('a retry re-queues score and draft jobs lost after the message committed', async () => {
+    const a = await contacted(m, { extraContact: true });
+    const e = dsn(a.contact.email, '5.1.1');
+    const poller = new ScriptedPoller(m.mailboxId, [[e], [e]]);
+    const real = deps.enqueue;
+    deps.enqueue = async () => {
+      throw new Error('redis down');
+    };
+    await expect(run(m.mailboxId, poller)).rejects.toThrow();
+    expect(await cursorOf(m.mailboxId)).toBeNull();
+    expect(deps.enqueued).toHaveLength(0);
+    deps.enqueue = real;
+    await run(m.mailboxId, poller);
+    const rows = await inMessages();
+    expect(rows).toHaveLength(1);
+    expect(jobsOn('score').map((j) => j.data)).toEqual([
+      { leadId: a.lead.id, trigger: 'bounce', messageId: rows[0]!.id },
+    ]);
+    expect(jobsOn('draft').map((j) => j.data)).toEqual([
+      { leadId: a.lead.id, kind: 'follow_up', contactId: a.other!.id, reason: 'bounce_retry' },
+    ]);
+    expect(jobsOn('score')[0]!.opts?.jobId).toBe(`score.bounce.${rows[0]!.id}`);
+    expect(await acts(a.lead.id, 'email.bounced')).toHaveLength(1);
+    expect(await suppressed(a.contact.email)).toHaveLength(1);
+    expect(await cursorOf(m.mailboxId)).toBe('c2');
   });
 
   it('no retry draft without another eligible contact', async () => {
