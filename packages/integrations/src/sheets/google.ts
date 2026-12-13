@@ -43,17 +43,20 @@ export class GoogleSheetsClient implements SheetsClient {
   ): Promise<void> {
     const fetchImpl = this.o.fetchImpl ?? fetch;
     const sheet = /^\w+$/.test(sheetName) ? sheetName : `'${sheetName.replaceAll("'", "''")}'`;
-    const range = encodeURIComponent(`${sheet}!A1`);
-    const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}`;
-    await googleFetch(this.o.oauth, fetchImpl, 'Google Sheets values.clear', `${base}:clear`, {
-      method: 'POST',
-      body: {},
-    });
+    const values = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values`;
+    // Clear the whole sheet (a bare sheet name as the range), not just A1.
+    await googleFetch(
+      this.o.oauth,
+      fetchImpl,
+      'Google Sheets values.clear',
+      `${values}/${encodeURIComponent(sheet)}:clear`,
+      { method: 'POST', body: {} },
+    );
     await googleFetch(
       this.o.oauth,
       fetchImpl,
       'Google Sheets values.update',
-      `${base}?valueInputOption=RAW`,
+      `${values}/${encodeURIComponent(`${sheet}!A1`)}?valueInputOption=RAW`,
       { method: 'PUT', body: { values: rows } },
     );
     await this.o.usage.record({

@@ -37,7 +37,7 @@ it('clears then writes values and records google_sheets:write', async () => {
     [null, 3],
   ];
   await c.replaceValues('SHEET1', 'Leads', rows);
-  expect(calls).toEqual(['POST Leads!A1:clear', 'PUT Leads!A1 RAW']);
+  expect(calls).toEqual(['POST Leads:clear', 'PUT Leads!A1 RAW']);
   expect(put).toEqual({ values: rows });
   expect(usage.records).toContainEqual(
     expect.objectContaining({ provider: 'google_sheets', endpoint: 'write' }),
