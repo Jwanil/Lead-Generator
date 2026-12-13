@@ -1,0 +1,198 @@
+{
+  "WordPress": {
+    "cats": ["cms"],
+    "html": ["/wp-content/", "/wp-includes/"],
+    "meta": {
+      "generator": "^WordPress"
+    }
+  },
+  "Wix": {
+    "cats": ["cms"],
+    "meta": {
+      "generator": "^Wix\\.com"
+    },
+    "scriptSrc": ["static\\.parastorage\\.com"]
+  },
+  "Squarespace": {
+    "cats": ["cms"],
+    "meta": {
+      "generator": "^Squarespace"
+    },
+    "scriptSrc": ["static1?\\.squarespace\\.com"]
+  },
+  "Joomla": {
+    "cats": ["cms"],
+    "meta": {
+      "generator": "^Joomla"
+    }
+  },
+  "Drupal": {
+    "cats": ["cms"],
+    "meta": {
+      "generator": "^Drupal"
+    }
+  },
+  "Webflow": {
+    "cats": ["cms"],
+    "meta": {
+      "generator": "^Webflow"
+    }
+  },
+  "jQuery": {
+    "cats": ["js-library"],
+    "scriptSrc": ["jquery[-.\\d]*(\\.min)?\\.js", "/jquery/"]
+  },
+  "React": {
+    "cats": ["framework"],
+    "html": ["data-reactroot", "__NEXT_DATA__"],
+    "scriptSrc": ["react(\\.production)?(\\.min)?\\.js"]
+  },
+  "Next.js": {
+    "cats": ["framework"],
+    "html": ["__NEXT_DATA__", "/_next/static/"]
+  },
+  "Vue.js": {
+    "cats": ["framework"],
+    "html": ["data-v-app", "__vue__"],
+    "scriptSrc": ["vue(\\.runtime)?(\\.global)?(\\.prod)?(\\.min)?\\.js"]
+  },
+  "Angular": {
+    "cats": ["framework"],
+    "html": ["ng-version=", "<app-root"]
+  },
+  "Svelte": {
+    "cats": ["framework"],
+    "html": ["svelte-[a-z0-9]{5,}"]
+  },
+  "Calendly": {
+    "cats": ["booking"],
+    "html": ["calendly\\.com"],
+    "scriptSrc": ["assets\\.calendly\\.com"]
+  },
+  "Acuity Scheduling": {
+    "cats": ["booking"],
+    "html": ["acuityscheduling\\.com"]
+  },
+  "Setmore": {
+    "cats": ["booking"],
+    "html": ["setmore\\.com"]
+  },
+  "SimplyBook.me": {
+    "cats": ["booking"],
+    "html": ["simplybook\\.(me|it)"]
+  },
+  "Practo": {
+    "cats": ["booking"],
+    "html": ["practo\\.com"]
+  },
+  "Zocdoc": {
+    "cats": ["booking"],
+    "html": ["zocdoc\\.com"]
+  },
+  "Fresha": {
+    "cats": ["booking"],
+    "html": ["fresha\\.com"]
+  },
+  "Housecall Pro": {
+    "cats": ["scheduling"],
+    "html": ["housecallpro\\.com"],
+    "scriptSrc": ["housecallpro\\.com"]
+  },
+  "Jobber": {
+    "cats": ["scheduling"],
+    "html": ["getjobber\\.com", "clienthub\\.getjobber"]
+  },
+  "ServiceTitan": {
+    "cats": ["scheduling"],
+    "html": ["servicetitan\\.(com|io)"]
+  },
+  "Intercom": {
+    "cats": ["chat"],
+    "html": ["widget\\.intercom\\.io", "intercomSettings"]
+  },
+  "Tawk.to": {
+    "cats": ["chat"],
+    "html": ["embed\\.tawk\\.to"]
+  },
+  "Crisp": {
+    "cats": ["chat"],
+    "html": ["client\\.crisp\\.chat", "CRISP_WEBSITE_ID"]
+  },
+  "Drift": {
+    "cats": ["chat"],
+    "html": ["js\\.driftt?\\.com", "drift\\.load"]
+  },
+  "Tidio": {
+    "cats": ["chat"],
+    "html": ["code\\.tidio\\.co", "tidiochat"]
+  },
+  "WhatsApp widget": {
+    "cats": ["whatsapp"],
+    "html": ["wa\\.me/", "api\\.whatsapp\\.com/send", "wa\\.link/", "whatsapp-chat", "wa-widget"],
+    "hidden": true
+  },
+  "Shopify": {
+    "cats": ["ecommerce"],
+    "html": ["cdn\\.shopify\\.com", "Shopify\\.theme"],
+    "meta": {
+      "generator": "^Shopify"
+    }
+  },
+  "WooCommerce": {
+    "cats": ["ecommerce"],
+    "html": ["woocommerce"],
+    "meta": {
+      "generator": "^WooCommerce"
+    }
+  },
+  "Instamojo": {
+    "cats": ["ecommerce", "payment-other"],
+    "html": ["instamojo\\.com"]
+  },
+  "Dukaan": {
+    "cats": ["ecommerce"],
+    "html": ["mydukaan\\.io", "dukaan\\.app"]
+  },
+  "Add-to-cart": {
+    "cats": ["ecommerce"],
+    "html": ["add[-_ ]to[-_ ]cart"],
+    "hidden": true
+  },
+  "Razorpay": {
+    "cats": ["payment-razorpay"],
+    "html": ["checkout\\.razorpay\\.com", "rzp\\.io", "razorpay\\.com/(payment|embed)"]
+  },
+  "Stripe": {
+    "cats": ["payment-stripe"],
+    "html": ["js\\.stripe\\.com", "buy\\.stripe\\.com"]
+  },
+  "PayPal": {
+    "cats": ["payment-paypal"],
+    "html": ["paypal\\.com/sdk", "paypalobjects\\.com", "paypal\\.me/"]
+  },
+  "Paytm": {
+    "cats": ["payment-other"],
+    "html": ["paytm(\\.com|payments)"]
+  },
+  "PhonePe": {
+    "cats": ["payment-other"],
+    "html": ["phonepe\\.com"]
+  },
+  "Square": {
+    "cats": ["payment-other"],
+    "html": ["squareup\\.com", "square\\.site"]
+  },
+  "Google Tag Manager": {
+    "cats": ["analytics"],
+    "html": ["googletagmanager\\.com/gtm\\.js"]
+  },
+  "Google Analytics": {
+    "cats": ["analytics"],
+    "html": ["google-analytics\\.com/(analytics|ga)\\.js", "googletagmanager\\.com/gtag/js"]
+  },
+  "Bootstrap": {
+    "cats": ["ui"],
+    "scriptSrc": ["bootstrap(\\.bundle)?(\\.min)?\\.js"],
+    "html": ["bootstrap(\\.min)?\\.css"]
+  }
+}
