@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- fake keeps the PlacesClient signatures (ctx and request args are ignored) */
 import type { LatLng } from '@leadgen/core/geo';
-import detailsJson from './fixtures/details.json';
-import reviewsJson from './fixtures/reviews.json';
-import textSearchJson from './fixtures/text-search.json';
+import detailsJson from './fixtures/details.json' with { type: 'json' };
+import reviewsJson from './fixtures/reviews.json' with { type: 'json' };
+import textSearchJson from './fixtures/text-search.json' with { type: 'json' };
 import type {
   CallCtx,
   FakePlacesFixtures,
