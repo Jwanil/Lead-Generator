@@ -49,16 +49,26 @@ export class GmailMailer implements Mailer {
       threadId?: unknown;
       error?: { status?: unknown };
     } | null;
-    if (!res.ok || typeof json?.id !== 'string') {
+    if (!res.ok) {
       const status = typeof json?.error?.status === 'string' ? ` (${json.error.status})` : '';
       throw new Error(
         `Gmail send failed for mailbox ${this.mailboxId}: HTTP ${res.status}${status}`,
       );
     }
+    // A 2xx means Gmail accepted the message. Throwing here would let a worker retry send it
+    // twice, so fall back to our own RFC Message-ID and log only that id.
+    let providerMsgId = rfcMessageId;
+    if (typeof json?.id === 'string') {
+      providerMsgId = json.id;
+    } else {
+      console.warn(
+        `Gmail send for mailbox ${this.mailboxId} returned 2xx without an id; using Message-ID ${rfcMessageId}`,
+      );
+    }
     await this.o.usage.record({ provider: 'gmail', endpoint: 'send', units: 1, costUsd: 0 });
     return {
-      providerMsgId: json.id,
-      threadId: typeof json.threadId === 'string' ? json.threadId : null,
+      providerMsgId,
+      threadId: typeof json?.threadId === 'string' ? json?.threadId : null,
       rfcMessageId,
     };
   }

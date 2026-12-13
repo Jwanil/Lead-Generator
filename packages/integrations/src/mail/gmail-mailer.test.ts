@@ -1,6 +1,6 @@
 import { simpleParser } from 'mailparser';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryUsageTracker } from '@leadgen/core/usage';
 import { GOOGLE_TOKEN_URL, GoogleOAuth } from '../google/oauth';
 import { server } from '../testing/msw';
@@ -186,4 +186,27 @@ describe('GmailMailer', () => {
     expect(err.message).toContain('INVALID_ARGUMENT');
     expect(err.message).not.toContain('secret-access');
   });
+
+  it.each(['IN', 'US'] as const)(
+    'does not throw on a 2xx without an id; falls back to the Message-ID (%s)',
+    async (country) => {
+      server.use(
+        tokenHandler(['access-noid']),
+        http.post(SEND_URL, () => HttpResponse.json({ labelIds: ['SENT'] })),
+      );
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      try {
+        const { m, usage } = mailer(country);
+        const r = await m.send(email(country));
+        expect(r.rfcMessageId).toMatch(/^<[0-9a-f-]{36}@/);
+        expect(r.providerMsgId).toBe(r.rfcMessageId);
+        expect(r.threadId).toBeNull();
+        expect(usage.records).toHaveLength(1);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0]![0])).toContain(r.rfcMessageId);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 });
