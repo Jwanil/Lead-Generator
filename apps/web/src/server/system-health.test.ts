@@ -24,7 +24,7 @@ describe('getSystemHealth', () => {
     expect(h.queuesError).toBe(false);
     expect(h.apiUsage).toEqual([]);
     expect(h.apiUsageError).toBe(false);
-    expect(h.mailbox.configured).toBe(false);
+    expect(h.mailbox).toEqual({ configured: false, mailboxes: [], error: false });
     expect(h.backup).toEqual({ at: null, file: null, bytes: null, dir: null, stale: false });
     expect(h.heartbeat).toEqual({ at: null, stale: true });
   });
@@ -132,5 +132,58 @@ describe('getSystemHealth', () => {
     expect(h.apiUsage).toEqual([]);
     expect(h.queuesError).toBe(false);
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  it('lists each mailbox with provider, paused state and last poll (IN and US)', async () => {
+    const polled = new Date(NOW.getTime() - 120_000);
+    const getMailboxes = async () => [
+      {
+        id: 'in',
+        country: 'IN',
+        provider: 'gmail',
+        paused: false,
+        pausedReason: null,
+        lastPolledAt: polled,
+      },
+      {
+        id: 'us',
+        country: 'US',
+        provider: 'zoho',
+        paused: true,
+        pausedReason: 'bounce rate',
+        lastPolledAt: null,
+      },
+    ];
+    const h = await getSystemHealth(makeDeps({ getMailboxes }));
+    expect(h.mailbox.configured).toBe(true);
+    expect(h.mailbox.mailboxes).toEqual([
+      {
+        id: 'in',
+        country: 'IN',
+        provider: 'gmail',
+        paused: false,
+        pausedReason: null,
+        lastPolledAt: polled.toISOString(),
+      },
+      {
+        id: 'us',
+        country: 'US',
+        provider: 'zoho',
+        paused: true,
+        pausedReason: 'bounce rate',
+        lastPolledAt: null,
+      },
+    ]);
+  });
+
+  it('flags a mailbox query failure without failing the whole report', async () => {
+    const warn = vi.fn();
+    const getMailboxes = async () => {
+      throw new Error('db down');
+    };
+    const h = await getSystemHealth(makeDeps({ getMailboxes, logger: { warn } }));
+    expect(h.mailbox).toEqual({ configured: false, mailboxes: [], error: true });
+    expect(warn).toHaveBeenCalled();
+    expect(h.heartbeat.stale).toBe(true);
   });
 });

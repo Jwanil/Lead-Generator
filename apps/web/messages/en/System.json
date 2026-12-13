@@ -25,7 +25,17 @@
   "mailbox": {
     "title": "Mailbox",
     "description": "Outbound and inbound mail connection.",
-    "notConfigured": "Not configured"
+    "notConfigured": "Not configured",
+    "empty": "No mailboxes configured",
+    "error": "Could not read mailboxes. Is Postgres running?",
+    "name": "Mailbox",
+    "provider": "Provider",
+    "state": "State",
+    "lastPolled": "Last poll",
+    "paused": "Paused: {reason}",
+    "pausedNoReason": "Paused",
+    "running": "Running",
+    "never": "Never polled"
   },
   "backup": {
     "title": "Last backup",
