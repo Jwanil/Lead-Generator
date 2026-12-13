@@ -88,6 +88,9 @@ export default async function SystemPage() {
               </tbody>
             </table>
             <p className="mt-4 text-sm">
+              {/* A full page load on purpose: /admin/queues is Bull Board (a route handler), not a
+                  Next page, so client-side <Link> navigation cannot render it. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a className="font-medium text-slate-900 underline" href="/admin/queues">
                 {t('queues.board')}
               </a>

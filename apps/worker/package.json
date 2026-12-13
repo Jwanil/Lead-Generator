@@ -6,15 +6,22 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env.local src/main.ts",
     "start": "tsx --env-file-if-exists=../../.env.local src/main.ts",
+    "drain": "tsx --env-file-if-exists=../../.env.local src/drain.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@leadgen/core": "workspace:*",
+    "@leadgen/db": "workspace:*",
     "@leadgen/integrations": "workspace:*",
+    "@leadgen/prompts": "workspace:*",
     "bullmq": "6.7.14",
+    "drizzle-orm": "0.45.4",
+    "franc": "6.2.0",
     "ioredis": "6.1.1",
-    "pino": "10.4.0"
+    "pino": "10.4.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "tsx": "4.23.15"

@@ -20,6 +20,7 @@
     "db:generate": "pnpm --filter @leadgen/db db:generate",
     "db:migrate": "pnpm --filter @leadgen/db db:migrate",
     "db:seed": "pnpm --filter @leadgen/db db:seed",
+    "learning:train": "pnpm --filter @leadgen/worker exec tsx src/cli/train-model.ts",
     "test:e2e": "turbo run test:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
