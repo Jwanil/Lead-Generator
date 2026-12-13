@@ -1,1 +1,234 @@
-{}
+{
+  "title": "Lead",
+  "back": "Back to leads",
+  "notFound": "This lead does not exist.",
+  "none": "Not recorded",
+  "yes": "Yes",
+  "no": "No",
+  "company": {
+    "title": "Company",
+    "name": "Name",
+    "phone": "Phone",
+    "phoneHidden": "Hidden until the business replies",
+    "address": "Address",
+    "website": "Website",
+    "noWebsite": "No website",
+    "location": "Location",
+    "timezone": "Time zone",
+    "social": "Social links",
+    "confirmedAt": "Details confirmed on {date}",
+    "notConfirmed": "Details not confirmed yet",
+    "confirm": "Confirm details"
+  },
+  "confirm": {
+    "title": "Confirm company details",
+    "description": "Check the name, phone and address, correct them if needed, then confirm.",
+    "name": "Name",
+    "phone": "Phone (international format, e.g. +14155550123)",
+    "address": "Address",
+    "checkbox": "I checked these details with the business or its own website",
+    "submit": "Confirm",
+    "cancel": "Cancel",
+    "error": "The details could not be saved. Check the phone number format."
+  },
+  "live": {
+    "title": "Live from Google Maps",
+    "loading": "Loading from Google Maps",
+    "rating": "Rating",
+    "ratingValue": "{rating} from {count} reviews",
+    "hours": "Opening hours",
+    "reviews": "Recent reviews",
+    "noReviews": "No reviews returned",
+    "mapsLink": "Open in Google Maps",
+    "note": "Shown live and never stored.",
+    "unavailable": {
+      "budget": "The daily Google Maps budget is used up. Try again later.",
+      "gone": "Google Maps no longer lists this place.",
+      "no_place": "This company has no Google Maps place id."
+    },
+    "error": "Google Maps content could not be loaded."
+  },
+  "audit": {
+    "title": "Website audit",
+    "none": "No audit yet",
+    "screenshot": "Screenshot of the website home page",
+    "ranAt": "Audited on {date}",
+    "status": {
+      "ok": "Audit completed",
+      "unreachable": "The website could not be reached, so there are no findings.",
+      "robots_blocked": "The website asks crawlers to stay out (robots.txt), so it was not audited."
+    },
+    "findings": "Findings",
+    "https": "Uses HTTPS",
+    "certValid": "Certificate is valid",
+    "mobileOk": "Works on mobile",
+    "performance": "Performance score",
+    "seo": "SEO score",
+    "copyrightYear": "Copyright year",
+    "oldStack": "Old technology stack",
+    "tech": "Technology",
+    "booking": "Online booking",
+    "scheduling": "Scheduling",
+    "quoteForm": "Quote form",
+    "chat": "Chat widget",
+    "ecommerce": "Online shop",
+    "whatsapp": "WhatsApp button",
+    "emails": "Public emails",
+    "contactForm": "Contact form"
+  },
+  "needs": {
+    "title": "Needs",
+    "none": "No clear need",
+    "evidence": "Evidence",
+    "confidence": "Confidence {value}%",
+    "source": {
+      "rule": "Rule",
+      "llm": "AI assisted"
+    },
+    "bestAngle": "Best angle",
+    "maturity": "Digital maturity: {value} of 5"
+  },
+  "service": {
+    "website": "Website",
+    "website_redesign": "Website redesign",
+    "automation": "Automation",
+    "agentic_workflow": "Agentic workflow",
+    "ai_assistant": "AI assistant",
+    "custom_software": "Custom software",
+    "ecommerce": "Online shop",
+    "booking": "Booking",
+    "seo_local": "Local SEO"
+  },
+  "score": {
+    "title": "Score",
+    "grade": "Grade",
+    "conversion": "Conversion",
+    "fit": "Fit",
+    "engagement": "Engagement",
+    "dealBand": "Typical deal: {band}",
+    "notScored": "Not scored yet",
+    "history": "Score history",
+    "chartLabel": "Conversion and fit over time",
+    "noHistory": "No score history yet",
+    "reasons": "Why this score"
+  },
+  "thread": {
+    "title": "Conversation",
+    "empty": "No emails yet",
+    "in": "Received",
+    "out": "Sent",
+    "noSubject": "(no subject)",
+    "nonEnglish": "Not in English",
+    "intent": {
+      "interested": "Interested",
+      "meeting_request": "Meeting request",
+      "question": "Question",
+      "not_now": "Not now",
+      "objection": "Objection",
+      "not_interested": "Not interested",
+      "unsubscribe": "Unsubscribe",
+      "complaint": "Complaint",
+      "auto_reply": "Auto reply",
+      "other": "Other"
+    },
+    "sentiment": {
+      "positive": "Positive",
+      "neutral": "Neutral",
+      "negative": "Negative"
+    }
+  },
+  "timeline": {
+    "title": "Timeline",
+    "empty": "Nothing has happened yet",
+    "actor": {
+      "system": "System",
+      "user": "Team",
+      "llm": "AI"
+    },
+    "type": {
+      "lead.created": "Lead created",
+      "company.enriched": "Company enriched",
+      "audit.completed": "Website audited",
+      "needs.analyzed": "Needs analysed",
+      "score.updated": "Score updated",
+      "stage.changed": "Stage changed",
+      "draft.created": "Draft created",
+      "draft.blocked": "Draft blocked",
+      "draft.invalid": "Draft invalid",
+      "draft.approved": "Draft approved",
+      "draft.rejected": "Draft rejected",
+      "email.sent": "Email sent",
+      "send.blocked": "Send blocked",
+      "send.deferred": "Send deferred",
+      "email.received": "Email received",
+      "email.bounced": "Email bounced",
+      "email.auto_reply": "Auto reply received",
+      "reply.classified": "Reply classified",
+      "suppressed": "Suppressed",
+      "whatsapp.requested": "WhatsApp requested",
+      "consent.recorded": "Consent recorded",
+      "meeting.booked": "Meeting booked",
+      "sequence.exhausted": "Follow-ups finished",
+      "note": "Note",
+      "notification.sent": "Notification sent",
+      "details.confirmed": "Details confirmed"
+    },
+    "stageChange": "{from} to {to}"
+  },
+  "people": {
+    "title": "Contacts, drafts and meetings",
+    "contacts": "Contacts",
+    "noContacts": "No contacts found",
+    "roleAddress": "Role address",
+    "suppressed": "Suppressed",
+    "status": {
+      "active": "Active",
+      "bounced": "Bounced",
+      "unsubscribed": "Unsubscribed",
+      "do_not_contact": "Do not contact"
+    },
+    "drafts": "Drafts",
+    "noDrafts": "No drafts",
+    "consents": "Consent",
+    "noConsents": "No consent recorded",
+    "meetings": "Meetings",
+    "noMeetings": "No meetings"
+  },
+  "actions": {
+    "title": "Actions",
+    "note": "Note",
+    "notePlaceholder": "Write a note for the team",
+    "addNote": "Add note",
+    "nextAction": "Next action date",
+    "saveNextAction": "Save date",
+    "clearNextAction": "Clear date",
+    "stage": "Move the lead",
+    "stagePlaceholder": "Choose an action",
+    "stageApply": "Apply",
+    "stageEvent": {
+      "meeting_booked": "Meeting booked",
+      "proposal_sent": "Proposal sent",
+      "mark_won": "Mark as won",
+      "mark_lost": "Mark as lost",
+      "not_interested": "Not interested",
+      "disqualify": "Disqualify",
+      "reopen": "Reopen"
+    },
+    "draftEmail": "Draft email",
+    "rescore": "Rescore",
+    "askGoogle": "Ask Google",
+    "askQuestion": "Question about this business",
+    "ask": "Ask",
+    "asking": "Asking",
+    "answerNote": "Shown now and never stored.",
+    "sources": "Sources",
+    "done": "Done",
+    "drafted": "A draft is being prepared. It will appear in Approvals.",
+    "rescored": "Rescoring has been queued.",
+    "errors": {
+      "wrong_stage": "That is not possible at this stage.",
+      "generic": "That did not work. Try again."
+    },
+    "viewerNote": "Your role is read-only."
+  }
+}
