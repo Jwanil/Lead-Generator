@@ -1,0 +1,44 @@
+{
+  "input": {
+    "country": "IN",
+    "companyName": "FAKE Sunrise Dental Clinic",
+    "category": "Dental clinic",
+    "placeTypes": ["dentist"],
+    "cityTier": 1,
+    "needs": [
+      {
+        "service": "website",
+        "evidence": "No website found on Google Maps or in web search",
+        "confidence": 0.95,
+        "source": "rule"
+      },
+      {
+        "service": "booking",
+        "evidence": "No online appointment booking",
+        "confidence": 0.7,
+        "source": "rule"
+      }
+    ],
+    "sizeBand": "medium",
+    "locationsCount": 1,
+    "reachability": "phone_only",
+    "digitalMaturity": 1,
+    "flags": {
+      "franchiseOfChain": false,
+      "competitorAgency": false
+    },
+    "hasReply": false,
+    "engagementEvents": [],
+    "sequenceExhausted": false
+  },
+  "expected": {
+    "fit": 60,
+    "conversion": 48,
+    "grade": "D",
+    "reasons": [
+      "No website found on Google Maps or in web search",
+      "Low digital maturity suits a new website",
+      "Phone only, no public email"
+    ]
+  }
+}
