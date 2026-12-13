@@ -1,0 +1,38 @@
+{
+  "input": {
+    "country": "IN",
+    "companyName": "FAKE Annapurna Restaurant",
+    "category": "Restaurant",
+    "placeTypes": ["restaurant"],
+    "cityTier": 3,
+    "needs": [
+      {
+        "service": "website_redesign",
+        "evidence": "Website is not mobile friendly",
+        "confidence": 0.6,
+        "source": "rule"
+      }
+    ],
+    "sizeBand": "small",
+    "locationsCount": 1,
+    "reachability": "contact_form",
+    "digitalMaturity": 3,
+    "flags": {
+      "franchiseOfChain": false,
+      "competitorAgency": false
+    },
+    "hasReply": false,
+    "engagementEvents": [],
+    "sequenceExhausted": false
+  },
+  "expected": {
+    "fit": 36,
+    "conversion": 29,
+    "grade": "F",
+    "reasons": [
+      "Website is not mobile friendly",
+      "Smaller city, so budgets tend to be lower",
+      "Small business (under 50 Google reviews)"
+    ]
+  }
+}
