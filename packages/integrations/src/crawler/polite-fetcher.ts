@@ -4,6 +4,7 @@ import type { CrawlResult, FetchedPage, SiteFetcher } from './types';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
+const MAX_CRAWL_DELAY_S = 30;
 const PRIORITY_PATH = /contact|about|book|appointment|services|menu|shop|order|quote/i;
 const SKIP_EXT =
   /\.(?:jpe?g|png|gif|webp|svg|ico|css|js|mjs|json|xml|zip|mp[34]|avi|mov|woff2?|ttf)$/i;
@@ -64,6 +65,16 @@ export function extractLinks(html: string, baseUrl: string): { pages: string[]; 
 export function pickNext(queue: string[], visited: Set<string>): string | undefined {
   const open = queue.filter((u) => !visited.has(u));
   return open.find((u) => PRIORITY_PATH.test(new URL(u).pathname)) ?? open[0];
+}
+
+/** Reads at most MAX_BODY_BYTES. Returns null if the body read fails (timeout abort, connection reset). */
+async function readBody(res: Response): Promise<string | null> {
+  try {
+    return await readCapped(res);
+  } catch {
+    await res.body?.cancel().catch(() => undefined);
+    return null;
+  }
 }
 
 async function readCapped(res: Response): Promise<string> {
@@ -188,15 +199,21 @@ export class PoliteSiteFetcher implements SiteFetcher {
     const origin = new URL(rr.finalUrl).origin;
     const robotsStatus = rr.res.status;
     let robotsTxt = '';
-    if (robotsStatus >= 200 && robotsStatus < 300) robotsTxt = await readCapped(rr.res);
-    else await rr.res.body?.cancel().catch(() => undefined);
+    if (robotsStatus >= 200 && robotsStatus < 300) {
+      const body = await readBody(rr.res);
+      if (body === null) return unreachable(false);
+      robotsTxt = body;
+    } else await rr.res.body?.cancel().catch(() => undefined);
     if (robotsStatus >= 500) return { ...result, status: 'robots_blocked' };
     const botToken = this.o.userAgent.split(/[\s/]/)[0] ?? this.o.userAgent;
     const robots = robotsParser(`${origin}/robots.txt`, robotsTxt);
     const allowed = (u: string) => robots.isAllowed(u, botToken) !== false;
     const delay = robots.getCrawlDelay(botToken);
     if (delay !== undefined && delay > 0) {
-      this.intervals.set(new URL(origin).host, Math.max(this.minInterval, delay * 1000));
+      this.intervals.set(
+        new URL(origin).host,
+        Math.max(this.minInterval, Math.min(delay, MAX_CRAWL_DELAY_S) * 1000),
+      );
     }
 
     const first = new URL(start.pathname + start.search, origin).href;
@@ -235,7 +252,11 @@ export class PoliteSiteFetcher implements SiteFetcher {
         if (isStart && startFailed) break;
         continue;
       }
-      const html = await readCapped(res);
+      const html = await readBody(res);
+      if (html === null) {
+        if (isStart) return unreachable(false);
+        continue;
+      }
       pages.push({
         url: next,
         finalUrl,

@@ -234,3 +234,73 @@ describe('PoliteSiteFetcher errors and TLS', () => {
     expect(r.tls.certValid).toBe(false);
   });
 });
+
+const brokenResponse = (contentType: string) =>
+  new Response(
+    new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('<html>'));
+        c.error(new Error('connection reset'));
+      },
+    }),
+    { status: 200, headers: { 'content-type': contentType } },
+  );
+const okHtml = (body: string) =>
+  new Response(`<html><body>${body}</body></html>`, {
+    status: 200,
+    headers: { 'content-type': 'text/html' },
+  });
+const notFound = () => new Response(null, { status: 404 });
+const pathOf = (input: string | URL) => new URL(String(input)).pathname;
+
+describe('PoliteSiteFetcher body-phase failures', () => {
+  it('treats a robots.txt body failure like a robots fetch failure (unreachable)', async () => {
+    const fetchImpl = (async (input: string | URL) =>
+      pathOf(input) === '/robots.txt'
+        ? brokenResponse('text/plain')
+        : okHtml('hi')) as typeof fetch;
+    const { f } = fetcher({ fetchImpl });
+    const r = await f.fetchSite('https://rb.example/', { maxPages: 5 });
+    expect(r.status).toBe('unreachable');
+    expect(r.pages).toEqual([]);
+  });
+
+  it('returns unreachable when the start page body fails', async () => {
+    const fetchImpl = (async (input: string | URL) =>
+      pathOf(input) === '/robots.txt' ? notFound() : brokenResponse('text/html')) as typeof fetch;
+    const { f } = fetcher({ fetchImpl });
+    const r = await f.fetchSite('https://sb.example/', { maxPages: 5 });
+    expect(r.status).toBe('unreachable');
+    expect(r.pages).toEqual([]);
+  });
+
+  it('skips a later page whose body fails and keeps the rest', async () => {
+    const fetchImpl = (async (input: string | URL) => {
+      const p = pathOf(input);
+      if (p === '/robots.txt') return notFound();
+      if (p === '/contact') return brokenResponse('text/html');
+      return okHtml('<a href="/contact">c</a><a href="/about">a</a>');
+    }) as typeof fetch;
+    const { f } = fetcher({ fetchImpl });
+    const r = await f.fetchSite('https://lb.example/', { maxPages: 5 });
+    expect(r.status).toBe('ok');
+    expect(r.pages.map((p) => new URL(p.url).pathname).sort()).toEqual(['/', '/about']);
+  });
+});
+
+describe('PoliteSiteFetcher crawl-delay clamp', () => {
+  it('clamps an honoured Crawl-delay to 30 seconds', async () => {
+    server.use(
+      http.get('https://hd.example/*', ({ request }) =>
+        new URL(request.url).pathname === '/robots.txt'
+          ? new HttpResponse('User-agent: *\nCrawl-delay: 86400\n')
+          : html('<a href="/contact">c</a>'),
+      ),
+    );
+    const { f, k } = fetcher();
+    const r = await f.fetchSite('https://hd.example/', { maxPages: 5 });
+    expect(r.status).toBe('ok');
+    expect(k.c.sleeps.length).toBeGreaterThan(0);
+    expect(Math.max(...k.c.sleeps)).toBe(30000);
+  });
+});
