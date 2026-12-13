@@ -2,11 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 import {
   E2E_AUTH_SECRET,
   E2E_BASE_URL,
-  E2E_DATABASE_URL,
   E2E_EMAIL,
+  E2E_ENV,
   E2E_PASSWORD_HASH,
   E2E_PORT,
-  E2E_REDIS_URL,
 } from './e2e/constants';
 
 // Optional: run against an existing Chrome/Chromium instead of Playwright's bundled one
@@ -15,7 +14,7 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefi
 
 export default defineConfig({
   testDir: './e2e',
-  // Creates and migrates the e2e database and its admin app_user.
+  // Resets the e2e database (admin app_user, reviewed policies), Redis db and data dir.
   globalSetup: './e2e/global-setup.ts',
   fullyParallel: false,
   workers: 1,
@@ -40,14 +39,14 @@ export default defineConfig({
     stdout: 'pipe',
     stderr: 'pipe',
     env: {
+      // Fake providers, the e2e database, Redis and DATA_DIR (see E2E_ENV).
+      ...E2E_ENV,
       NODE_ENV: 'production',
       ADMIN_EMAIL: E2E_EMAIL,
       ADMIN_PASSWORD_HASH: E2E_PASSWORD_HASH,
       AUTH_SECRET: E2E_AUTH_SECRET,
       AUTH_TRUST_HOST: 'true',
       AUTH_URL: E2E_BASE_URL,
-      DATABASE_URL: E2E_DATABASE_URL,
-      REDIS_URL: E2E_REDIS_URL,
     },
   },
 });

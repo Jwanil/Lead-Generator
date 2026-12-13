@@ -1,3 +1,6 @@
+import { fileURLToPath } from 'node:url';
+import { TEST_COMPANY_ENV } from '@leadgen/db/testing';
+
 // Fixed credentials for the e2e run only. The hash is bcrypt of E2E_PASSWORD (cost 12); it protects
 // nothing real: the e2e server is local, throwaway, and these values are public in the repo.
 export const E2E_EMAIL = 'e2e-admin@example.com';
@@ -38,3 +41,29 @@ const e2eDb = new URL(
 );
 e2eDb.pathname = `/leadgen_e2e${suffix}`;
 export const E2E_DATABASE_URL = e2eDb.toString();
+
+// DATA_DIR for the e2e server and worker: fake outbox, fake inbox, fake calendar, exports,
+// screenshots and logs. Emptied by global-setup.ts on every run (git-ignored).
+export const E2E_DATA_DIR = fileURLToPath(new URL('../.e2e-data', import.meta.url));
+
+// Env for the e2e web server and for `drainWorker()`: every provider fake (tests never call a
+// real API or send real mail), no send jitter, and the e2e database, Redis and data dir.
+export const E2E_ENV: Record<string, string> = {
+  PLACES_PROVIDER: 'fake',
+  SEARCH_PROVIDER: 'fake',
+  GEMINI_GROUNDING: 'off',
+  SITE_FETCH_MODE: 'fake',
+  PERF_PROVIDER: 'fake',
+  LLM_PROVIDER: 'fake',
+  MAILER: 'fake',
+  CALENDAR_PROVIDER: 'fake',
+  NOTIFIER: 'none',
+  GSHEETS_ENABLED: 'false',
+  SEND_JITTER_MAX_MS: '0',
+  DATA_DIR: E2E_DATA_DIR,
+  REDIS_URL: E2E_REDIS_URL,
+  DATABASE_URL: E2E_DATABASE_URL,
+  DASHBOARD_URL: E2E_BASE_URL,
+  MEETING_LINK_URL: 'https://calendar.example/book',
+  ...TEST_COMPANY_ENV,
+};

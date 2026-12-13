@@ -1,0 +1,9 @@
+{
+  "title": "Sign in",
+  "description": "Use the staff account to continue.",
+  "email": "Email",
+  "password": "Password",
+  "submit": "Sign in",
+  "submitting": "Signing in…",
+  "error": "Invalid email or password."
+}

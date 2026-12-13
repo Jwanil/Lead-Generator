@@ -11,7 +11,13 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@leadgen/ui', '@leadgen/db', '@leadgen/core', '@leadgen/integrations'],
+  transpilePackages: [
+    '@leadgen/ui',
+    '@leadgen/db',
+    '@leadgen/core',
+    '@leadgen/integrations',
+    '@leadgen/prompts',
+  ],
   serverExternalPackages: [
     '@bull-board/api',
     '@bull-board/hono',
@@ -20,6 +26,19 @@ const nextConfig: NextConfig = {
     'ioredis',
     'pino',
     'pino-pretty',
+    // Adapter dependencies (browsers, mail, LLM, file writers): loaded by Node at runtime,
+    // never bundled. The web reaches them through @leadgen/integrations.
+    '@anthropic-ai/sdk',
+    'archiver',
+    'archiver-zip-encrypted',
+    'chrome-launcher',
+    'exceljs',
+    'imapflow',
+    'lighthouse',
+    'mailparser',
+    'nodemailer',
+    'playwright',
+    'playwright-core',
   ],
   outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
 };

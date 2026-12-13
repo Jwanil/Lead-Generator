@@ -201,7 +201,8 @@ function defaultBrowsersPath(): string {
 /** True when a Playwright Chromium build is installed in `dir` (default: Playwright's cache). */
 export function chromiumInstalled(dir = defaultBrowsersPath()): boolean {
   try {
-    return readdirSync(dir).some((n) => n.startsWith('chromium'));
+    // A runtime lookup outside the app: keep Next.js file tracing out of it.
+    return readdirSync(/*turbopackIgnore: true*/ dir).some((n) => n.startsWith('chromium'));
   } catch {
     return false;
   }

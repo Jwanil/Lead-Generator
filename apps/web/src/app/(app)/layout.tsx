@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { Button } from '@leadgen/ui';
 import { auth, signOut } from '@/auth';
 import { SidebarNav } from '@/components/sidebar-nav';
+import { TRPCReactProvider } from '@/lib/trpc/client';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const [t, app, session] = await Promise.all([
@@ -31,7 +32,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             </Button>
           </form>
         </header>
-        <main className="flex-1 p-6">{children}</main>
+        <main className="flex-1 p-6">
+          <TRPCReactProvider>{children}</TRPCReactProvider>
+        </main>
       </div>
     </div>
   );

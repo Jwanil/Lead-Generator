@@ -1,16 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { E2E_EMAIL, E2E_PASSWORD } from './constants';
-
-// Visible copy comes from the same messages file the app renders, so copy edits do not break this test.
-const messages = JSON.parse(
-  readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'),
-) as {
-  SignIn: { title: string; email: string; password: string; submit: string; error: string };
-  Nav: { signOut: string; system: string };
-  Overview: { title: string; emptyTitle: string; emptyBody: string };
-  System: { title: string };
-};
+// Visible copy comes from the same message files the app renders, so copy edits do not break this test.
+import { messages } from './helpers/messages';
 
 test('unauthenticated visit to / redirects to the sign-in page', async ({ page }) => {
   await page.goto('/');
@@ -39,6 +30,9 @@ test('staff can sign in, see the empty Overview, open System health and sign out
   await expect(page.getByRole('heading', { name: messages.Overview.title })).toBeVisible();
   await expect(page.getByText(messages.Overview.emptyTitle, { exact: true })).toBeVisible();
   await expect(page.getByText(messages.Overview.emptyBody, { exact: true })).toBeVisible();
+
+  const nav = page.getByRole('navigation', { name: messages.Nav.label });
+  await expect(nav.getByRole('link', { name: messages.Nav.settings })).toBeVisible();
 
   await page.goto('/system');
   await expect(page.getByRole('heading', { name: messages.System.title })).toBeVisible();

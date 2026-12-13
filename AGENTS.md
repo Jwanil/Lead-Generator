@@ -26,7 +26,7 @@ A lead generator that discovers businesses through Google Places API (New) and a
 - **India (`IN`) and the United States (`US`) are primary markets.** Test fixtures, seed data and e2e flows must cover both.
 - Other countries are enabled only by a reviewed row in `country_policy`. Never hard-code country rules in workers; read the policy table through `packages/core/compliance`.
 - **All outbound content is English in v1.** Do not add translation calls to the send path. Keep the language hooks (`draft.language`, `message.detected_language`, `target_language` prompt parameter, `next-intl` message files) intact so Phase 8 can switch translation on.
-- No hard-coded UI strings: add them to `messages/en.json`.
+- No hard-coded UI strings: add them to `apps/web/messages/en/<Namespace>.json`.
 - Format money, dates and phone numbers by locale (INR with lakh/crore grouping for India, USD for the US). Store phones in E.164.
 - Sending windows use the **recipient's** time zone: India Monday to Saturday, US Monday to Friday, skipping national holidays.
 
