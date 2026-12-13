@@ -1,0 +1,21 @@
+From: abuse@isp.example
+To: outreach@leadgen.example
+Subject: Feedback report
+Message-ID: <arf-1@isp.example>
+Date: Wed, 04 Nov 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=feedback-report; boundary="ARF"
+
+--ARF
+Content-Type: text/plain; charset=UTF-8
+
+This is an email abuse report.
+
+--ARF
+Content-Type: message/feedback-report
+
+Feedback-Type: abuse
+User-Agent: Example/1.0
+Version: 1
+
+--ARF--
