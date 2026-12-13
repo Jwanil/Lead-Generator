@@ -88,6 +88,32 @@ describe('buildMime', () => {
     );
   });
 
+  it.each([
+    ['US', US],
+    ['IN', IN],
+  ])('drops structural caller headers such as Content-Type (%s)', async (_n, base) => {
+    const raw = await buildMime(
+      {
+        ...base,
+        headers: {
+          ...base.headers,
+          'Content-Type': 'text/html',
+          'content-transfer-encoding': 'base64',
+          Subject: 'hijack',
+          'x-campaign': 'c1',
+        },
+      },
+      { messageId: '<m1@mail.agency.example>' },
+    );
+    const h = headerBlock(raw);
+    expect(h).not.toMatch(/text\/html/i);
+    expect(h.match(/^content-type:/gim)).toHaveLength(1);
+    expect(h).toMatch(/content-type: text\/plain/i);
+    expect(h).not.toMatch(/hijack/);
+    expect(h).toMatch(/^x-campaign: c1/im);
+    expect(h).toMatch(/^list-unsubscribe: /im);
+  });
+
   it('has no HTML part, no images and no tracking pixel (hard rule 9)', async () => {
     for (const e of [US, IN]) {
       const raw = (await buildMime(e, { messageId: '<x@mail.agency.example>' })).toString('utf8');

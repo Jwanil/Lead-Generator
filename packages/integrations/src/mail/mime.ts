@@ -5,8 +5,10 @@ import type { OutboundEmail } from '@leadgen/core/mail';
 /**
  * The RFC 5322 message for one outbound email, built with nodemailer's MailComposer.
  * Plain text only (hard rule 9): no HTML part, no images, no attachments, so there is no
- * place for a tracking pixel. `List-Unsubscribe` and any other entries of `e.headers` are
- * copied as given; the compliance gate (not this function) checks they are present.
+ * place for a tracking pixel. Only `List-Unsubscribe` and `X-*` entries of `e.headers` are
+ * copied (case-insensitive); every other caller header is dropped so it cannot override the
+ * plain-text structure. Threading uses `e.inReplyTo` / `e.references`. The compliance gate
+ * (not this function) checks that `List-Unsubscribe` is present.
  */
 export async function buildMime(e: OutboundEmail, o: { messageId: string }): Promise<Buffer> {
   const composer = new MailComposer({
@@ -17,11 +19,17 @@ export async function buildMime(e: OutboundEmail, o: { messageId: string }): Pro
     textEncoding: 'quoted-printable',
     messageId: o.messageId,
     date: new Date(),
-    headers: { ...e.headers },
+    headers: allowedHeaders(e.headers),
     ...(e.inReplyTo ? { inReplyTo: e.inReplyTo } : {}),
     ...(e.references && e.references.length > 0 ? { references: e.references } : {}),
   });
   return composer.compile().build();
+}
+
+function allowedHeaders(h: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(h).filter(([k]) => /^(list-unsubscribe|x-.+)$/i.test(k.trim())),
+  );
 }
 
 /** `<uuid@sending-domain>`, the domain taken from the from address (lower-cased). */
