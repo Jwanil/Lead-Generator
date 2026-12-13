@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { engagementEventsFromClassification, engagementScore } from '@leadgen/core/scoring';
 import { WHATSAPP_OFFER_LINE, meetingLinkLine } from '@leadgen/core/mail';
 import type { ClassifyReplyOutput } from '@leadgen/core/llm-contracts';
-import { activity, contact, lead, message, suppression } from '@leadgen/db';
+import { activity, contact, lead, mailbox, message, suppression } from '@leadgen/db';
 import { applyStageEvent } from '@leadgen/db/repo/stages';
 import {
   insertCompanyLead,
@@ -35,7 +35,12 @@ const base = (over: Partial<ClassifyReplyOutput>): ClassifyReplyOutput => ({
   ...over,
 });
 
-async function setup(out: ClassifyReplyOutput | null, text: string, preset: Preset = 'US') {
+async function setup(
+  out: ClassifyReplyOutput | null,
+  text: string,
+  preset: Preset = 'US',
+  inbound: { contactId?: null; fromEmail?: string } = {},
+) {
   calls = 0;
   const llm = new FakeLlmProvider(
     out
@@ -59,9 +64,10 @@ async function setup(out: ClassifyReplyOutput | null, text: string, preset: Pres
   await applyStageEvent(deps.db, { leadId: l.id, event: 'reply_received', actor: 'system' });
   const m = await insertMessage(deps.db, {
     leadId: l.id,
-    contactId: c.id,
+    contactId: inbound.contactId === null ? null : c.id,
     direction: 'in',
     bodyText: text,
+    ...(inbound.fromEmail ? { fromEmail: inbound.fromEmail } : {}),
   });
   const run = () => runJob(createClassifyReplyProcessor(deps), 'message', { messageId: m.id });
   return { l, c, m, run };
@@ -80,6 +86,76 @@ beforeEach(async () => {
 });
 
 describe('classify-reply', () => {
+  it('a failed enqueue is retried: state is not rewritten, score and draft enqueue exactly once', async () => {
+    const out = base({
+      intent: 'interested',
+      sentiment: 'positive',
+      suggested_reply: { subject: 's', body: 'Happy to help.' },
+    });
+    const { l, m, run } = await setup(out, 'Sounds interesting');
+    const real = deps.enqueue;
+    let failed = false;
+    deps.enqueue = ((...a: Parameters<typeof real>) => {
+      if (!failed) {
+        failed = true;
+        throw new Error('redis down');
+      }
+      return real(...a);
+    }) as typeof real;
+    await expect(run()).rejects.toThrow('redis down');
+    expect(deps.enqueued).toHaveLength(0);
+    await run();
+    expect(calls).toBe(1);
+    expect(deps.enqueued.filter((j) => j.queue === 'score')).toHaveLength(1);
+    expect(deps.enqueued.filter((j) => j.queue === 'draft')).toHaveLength(1);
+    expect((await acts(l.id)).filter((t) => t === 'reply.classified')).toHaveLength(1);
+    expect(m.id).toBeTruthy();
+  });
+
+  it.each([
+    ['IN', 'Priya <owner@clinic.example>', 'owner@clinic.example'],
+    ['US', 'owner@shop.example', 'owner@shop.example'],
+  ] as const)(
+    '%s unsubscribe with no contact suppresses the sender address only',
+    async (preset, _label, addr) => {
+      const { l, run } = await setup(
+        base({ intent: 'unsubscribe', sentiment: 'negative' }),
+        'Please take us off your list',
+        preset,
+        { contactId: null, fromEmail: addr.toUpperCase() },
+      );
+      await run();
+      const sup = (await deps.db.select().from(suppression)).filter(
+        (r) => r.email === addr || r.domain === addr.split('@')[1],
+      );
+      expect(sup).toHaveLength(1);
+      expect(sup[0]).toMatchObject({ email: addr, domain: null, reason: 'unsubscribed' });
+      expect(await acts(l.id)).toContain('suppressed');
+      expect((await stage(l.id)).stage).toBe('lost');
+    },
+  );
+
+  it('never suppresses our own mailbox address', async () => {
+    const { l, run } = await setup(
+      base({ intent: 'complaint', sentiment: 'negative' }),
+      'Stop',
+      'US',
+      { contactId: null },
+    );
+    const [mb] = await deps.db.select().from(mailbox).where(eq(mailbox.country, 'US'));
+    await deps.db
+      .update(message)
+      .set({ fromEmail: mb!.fromAddress })
+      .where(eq(message.leadId, l.id));
+    await run();
+    const own = await deps.db
+      .select()
+      .from(suppression)
+      .where(eq(suppression.email, mb!.fromAddress));
+    expect(own).toHaveLength(0);
+    expect((await stage(l.id)).stage).toBe('lost');
+  });
+
   it('US interested + price: classifies, rescoring and a draft with the meeting link', async () => {
     const out = base({
       intent: 'interested',

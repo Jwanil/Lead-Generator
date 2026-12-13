@@ -6,6 +6,7 @@ import type { ClassifyReplyOutput } from '@leadgen/core/llm-contracts';
 import { addSuppression } from '@leadgen/db/repo/suppression';
 import { recordActivity } from '@leadgen/db/repo/activity';
 import {
+  isOwnMailboxAddress,
   loadReplyForClassification,
   saveClassification,
   setContactStatus,
@@ -36,82 +37,98 @@ export function createClassifyReplyProcessor(deps: WorkerDeps): Processor<'class
       deps.logger.warn({ messageId: job.data.messageId }, 'classify-reply: no inbound message');
       return;
     }
-    if (reply.classified) return;
-
-    const today = deps.now().toISOString().slice(0, 10);
-    const rendered = renderPrompt(
-      loadPrompt('classify-reply', 1),
-      { country: reply.country, today },
-      { reply: stripQuoted(reply.text), our_last_email: reply.previousOutbound ?? '' },
-    );
-    const res = await deps.integrations.llm.run('classify_reply', rendered, classifyReplyV1Schema);
-    const c: ClassifyReplyOutput = res.output;
     const messageId = reply.messageId;
+    let c: ClassifyReplyOutput;
+    if (reply.classified && reply.classification) {
+      // A retry after a failed enqueue: the state writes are done; only the follow-up jobs remain.
+      c = reply.classification;
+    } else {
+      const today = deps.now().toISOString().slice(0, 10);
+      const rendered = renderPrompt(
+        loadPrompt('classify-reply', 1),
+        { country: reply.country, today },
+        { reply: stripQuoted(reply.text), our_last_email: reply.previousOutbound ?? '' },
+      );
+      const res = await deps.integrations.llm.run(
+        'classify_reply',
+        rendered,
+        classifyReplyV1Schema,
+      );
+      c = res.output;
 
-    await db.transaction(async (tx) => {
-      await saveClassification(tx, messageId, c, {
-        model: res.model,
-        provider: res.provider,
-        promptVersion: res.promptVersion,
-      });
-      await recordActivity(tx, {
-        leadId: reply.leadId,
-        actor: 'llm',
-        type: ACTIVITY_TYPES.replyClassified,
-        payload: { messageId, intent: c.intent, sentiment: c.sentiment },
-      });
-
-      if ((c.intent === 'unsubscribe' || c.intent === 'complaint') && reply.contactId) {
-        const ct = await setContactStatus(
-          tx,
-          reply.contactId,
-          c.intent === 'unsubscribe' ? 'unsubscribed' : 'do_not_contact',
-        );
-        if (ct) {
-          await addSuppression(tx, {
-            email: ct.email,
-            reason: c.intent === 'unsubscribe' ? 'unsubscribed' : 'complaint',
-          });
-          await recordActivity(tx, {
-            leadId: reply.leadId,
-            actor: 'llm',
-            type: ACTIVITY_TYPES.suppressed,
-            payload: { messageId, reason: c.intent },
-          });
-        }
-      }
-      if (c.intent === 'unsubscribe' || c.intent === 'complaint') {
-        await applyStageEvent(tx, {
-          leadId: reply.leadId,
-          event: 'unsubscribed',
-          actor: 'llm',
-          reason: c.intent,
+      await db.transaction(async (tx) => {
+        await saveClassification(tx, messageId, c, {
+          model: res.model,
+          provider: res.provider,
+          promptVersion: res.promptVersion,
         });
-      } else if (c.intent === 'not_interested') {
-        await applyStageEvent(tx, {
-          leadId: reply.leadId,
-          event: 'not_interested',
-          actor: 'llm',
-          reason: 'not_interested',
-        });
-      } else if (c.intent === 'not_now' && c.not_now_until) {
-        const tz = reply.timezone ?? FALLBACK_TZ[reply.country] ?? 'UTC';
-        await setNextAction(
-          tx,
-          reply.leadId,
-          zonedTimeToUtc(c.not_now_until, NOT_NOW_LOCAL_MINUTES, tz),
-        );
-      }
-      if (c.wants_whatsapp) {
-        // Consent is recorded by a person in the Inbox, never here.
         await recordActivity(tx, {
           leadId: reply.leadId,
           actor: 'llm',
-          type: ACTIVITY_TYPES.whatsappRequested,
-          payload: { messageId },
+          type: ACTIVITY_TYPES.replyClassified,
+          payload: { messageId, intent: c.intent, sentiment: c.sentiment },
         });
-      }
-    });
+
+        if (c.intent === 'unsubscribe' || c.intent === 'complaint') {
+          const reason = c.intent === 'unsubscribe' ? 'unsubscribed' : 'complaint';
+          let suppressed = false;
+          if (reply.contactId) {
+            const ct = await setContactStatus(
+              tx,
+              reply.contactId,
+              c.intent === 'unsubscribe' ? 'unsubscribed' : 'do_not_contact',
+            );
+            if (ct) {
+              await addSuppression(tx, { email: ct.email, reason });
+              suppressed = true;
+            }
+          } else if (reply.fromEmail && !(await isOwnMailboxAddress(tx, reply.fromEmail))) {
+            // No contact row: suppress the inbound sender address itself (never a whole domain).
+            await addSuppression(tx, { email: reply.fromEmail, reason });
+            suppressed = true;
+          }
+          if (suppressed) {
+            await recordActivity(tx, {
+              leadId: reply.leadId,
+              actor: 'llm',
+              type: ACTIVITY_TYPES.suppressed,
+              payload: { messageId, reason: c.intent },
+            });
+          }
+        }
+        if (c.intent === 'unsubscribe' || c.intent === 'complaint') {
+          await applyStageEvent(tx, {
+            leadId: reply.leadId,
+            event: 'unsubscribed',
+            actor: 'llm',
+            reason: c.intent,
+          });
+        } else if (c.intent === 'not_interested') {
+          await applyStageEvent(tx, {
+            leadId: reply.leadId,
+            event: 'not_interested',
+            actor: 'llm',
+            reason: 'not_interested',
+          });
+        } else if (c.intent === 'not_now' && c.not_now_until) {
+          const tz = reply.timezone ?? FALLBACK_TZ[reply.country] ?? 'UTC';
+          await setNextAction(
+            tx,
+            reply.leadId,
+            zonedTimeToUtc(c.not_now_until, NOT_NOW_LOCAL_MINUTES, tz),
+          );
+        }
+        if (c.wants_whatsapp) {
+          // Consent is recorded by a person in the Inbox, never here.
+          await recordActivity(tx, {
+            leadId: reply.leadId,
+            actor: 'llm',
+            type: ACTIVITY_TYPES.whatsappRequested,
+            payload: { messageId },
+          });
+        }
+      });
+    }
 
     await deps.enqueue(
       'score',

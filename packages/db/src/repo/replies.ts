@@ -2,7 +2,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Grade } from '@leadgen/core/domain';
 import type { ClassifyReplyOutput } from '@leadgen/core/llm-contracts';
-import { activity, appSetting, company, contact, lead, meeting, message } from '../schema';
+import { activity, appSetting, company, contact, lead, mailbox, meeting, message } from '../schema';
 import type { DbOrTx } from './activity';
 
 export interface ReplyForClassification {
@@ -14,6 +14,10 @@ export interface ReplyForClassification {
   text: string;
   subject: string;
   classified: boolean;
+  /** The saved classification when `classified`, else null. */
+  classification: ClassifyReplyOutput | null;
+  /** The sender's address as received (lower-cased), or null. */
+  fromEmail: string | null;
   nonEnglish: boolean;
   previousOutbound: string | null;
 }
@@ -33,6 +37,7 @@ export async function loadReplyForClassification(
       text: message.bodyText,
       subject: message.subject,
       classification: message.classification,
+      fromEmail: message.fromEmail,
       nonEnglish: message.nonEnglish,
     })
     .from(message)
@@ -55,9 +60,22 @@ export async function loadReplyForClassification(
     text: row.text ?? '',
     subject: row.subject ?? '',
     classified: row.classification !== null,
+    classification: (row.classification as ClassifyReplyOutput | null) ?? null,
+    fromEmail: row.fromEmail?.trim().toLowerCase() || null,
     nonEnglish: row.nonEnglish,
     previousOutbound: prev?.body ?? null,
   };
+}
+
+/** True when the address is one of our own mailbox addresses (sender or unsubscribe). */
+export async function isOwnMailboxAddress(db: DbOrTx, email: string): Promise<boolean> {
+  const e = email.trim().toLowerCase();
+  const [row] = await db
+    .select({ id: mailbox.id })
+    .from(mailbox)
+    .where(sql`lower(${mailbox.fromAddress}) = ${e} OR lower(${mailbox.unsubscribeAddress}) = ${e}`)
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function saveClassification(
