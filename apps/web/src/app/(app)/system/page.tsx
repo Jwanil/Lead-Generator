@@ -141,7 +141,44 @@ export default async function SystemPage() {
             <CardDescription>{t('mailbox.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Status tone="muted">{t('mailbox.notConfigured')}</Status>
+            {health.mailbox.error ? (
+              <Status tone="warn">{t('mailbox.error')}</Status>
+            ) : health.mailbox.mailboxes.length === 0 ? (
+              <Status tone="muted">{t('mailbox.empty')}</Status>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-left text-slate-600">
+                    <th className="py-2 font-medium">{t('mailbox.name')}</th>
+                    <th className="py-2 font-medium">{t('mailbox.provider')}</th>
+                    <th className="py-2 font-medium">{t('mailbox.state')}</th>
+                    <th className="py-2 font-medium">{t('mailbox.lastPolled')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {health.mailbox.mailboxes.map((m) => (
+                    <tr key={m.id} className="border-b border-slate-100">
+                      <th scope="row" className="py-2 text-left font-normal">
+                        {m.country}
+                      </th>
+                      <td className="py-2">{m.provider}</td>
+                      <td className="py-2">
+                        <Status tone={m.paused ? 'warn' : 'ok'}>
+                          {m.paused
+                            ? m.pausedReason
+                              ? t('mailbox.paused', { reason: m.pausedReason })
+                              : t('mailbox.pausedNoReason')
+                            : t('mailbox.running')}
+                        </Status>
+                      </td>
+                      <td className="py-2">
+                        {m.lastPolledAt ? dt(m.lastPolledAt) : t('mailbox.never')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </CardContent>
         </Card>
 

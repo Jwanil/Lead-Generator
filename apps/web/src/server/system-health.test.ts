@@ -187,3 +187,33 @@ describe('getSystemHealth', () => {
     expect(h.heartbeat.stale).toBe(true);
   });
 });
+
+describe('getSystemHealth with the real mailbox query', () => {
+  it('reports mailboxes read through mailboxStatus (the runtime wiring), IN and US', async () => {
+    const { createTestDb, insertMailbox, resetData } = await import('@leadgen/db/testing');
+    const { mailboxStatus } = await import('@leadgen/db/repo/settings-admin');
+    const { WEB_TEST_DB } = await import('./trpc/test-utils');
+    const { db, pool } = createTestDb(WEB_TEST_DB);
+    try {
+      await resetData(db);
+      await insertMailbox(db, { id: 'box-in', country: 'IN', provider: 'fake' });
+      await insertMailbox(db, {
+        id: 'box-us',
+        country: 'US',
+        provider: 'fake',
+        paused: true,
+        pausedReason: 'bounce rate',
+      });
+      const h = await getSystemHealth(makeDeps({ getMailboxes: () => mailboxStatus(db) }));
+      expect(h.mailbox.configured).toBe(true);
+      expect(h.mailbox.mailboxes.map((m) => [m.id, m.country, m.paused, m.pausedReason])).toEqual(
+        expect.arrayContaining([
+          ['box-in', 'IN', false, null],
+          ['box-us', 'US', true, 'bounce rate'],
+        ]),
+      );
+    } finally {
+      await pool.end();
+    }
+  });
+});

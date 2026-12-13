@@ -46,6 +46,7 @@
     "spentMonth": "Spent this month",
     "save": "Save budgets",
     "saved": "Budgets saved",
+    "noLimit": "no limit",
     "noUsage": "No usage yet",
     "error": "Could not save: {message}"
   },

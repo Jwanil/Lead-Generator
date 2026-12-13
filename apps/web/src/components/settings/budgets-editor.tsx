@@ -14,8 +14,14 @@ import {
   Input,
 } from '@leadgen/ui';
 import { useTRPC } from '@/lib/trpc/client';
+import {
+  BUDGET_FIELDS as FIELDS,
+  draftToBudgets,
+  initialDraft,
+  type Budget,
+  type BudgetDraft,
+} from './budget-rows';
 
-type Budget = { dailyUnits: number | null; monthlyUnits: number | null; monthlyUsd: number | null };
 type UsageRow = {
   provider: string;
   endpoint: string;
@@ -23,7 +29,6 @@ type UsageRow = {
   monthUnits: number;
   monthUsd: number;
 };
-const FIELDS = ['dailyUnits', 'monthlyUnits', 'monthlyUsd'] as const;
 
 /** Editable daily and monthly budgets with usage beside each row. Empty box = no limit. */
 export function BudgetsEditor({
@@ -37,17 +42,7 @@ export function BudgetsEditor({
   const format = useFormatter();
   const trpc = useTRPC();
   const router = useRouter();
-  const [draft, setDraft] = useState<Record<string, Record<(typeof FIELDS)[number], string>>>(() =>
-    Object.fromEntries(
-      Object.entries(budgets).map(([k, b]) => [
-        k,
-        Object.fromEntries(FIELDS.map((f) => [f, b[f] === null ? '' : String(b[f])])) as Record<
-          (typeof FIELDS)[number],
-          string
-        >,
-      ]),
-    ),
-  );
+  const [draft, setDraft] = useState<BudgetDraft>(() => initialDraft(budgets, usage));
   const m = useMutation(
     trpc.settings.setBudgets.mutationOptions({ onSuccess: () => router.refresh() }),
   );
@@ -64,16 +59,7 @@ export function BudgetsEditor({
   };
 
   function save() {
-    const out: Record<string, Budget> = {};
-    for (const [k, v] of Object.entries(draft)) {
-      const num = (s: string) => (s.trim() === '' ? null : Number(s));
-      out[k] = {
-        dailyUnits: num(v.dailyUnits),
-        monthlyUnits: num(v.monthlyUnits),
-        monthlyUsd: num(v.monthlyUsd),
-      };
-    }
-    m.mutate(out);
+    m.mutate(draftToBudgets(draft));
   }
 
   return (
@@ -113,6 +99,7 @@ export function BudgetsEditor({
                           min={0}
                           step="any"
                           aria-label={`${key} ${t(f)}`}
+                          placeholder={t('noLimit')}
                           value={draft[key]![f]}
                           onChange={(e) =>
                             setDraft((d) => ({ ...d, [key]: { ...d[key]!, [f]: e.target.value } }))

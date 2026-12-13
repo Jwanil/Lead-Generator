@@ -4,6 +4,7 @@ import { gte, sql } from 'drizzle-orm';
 import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { apiUsage, createDb } from '@leadgen/db';
+import { mailboxStatus } from '@leadgen/db/repo/settings-admin';
 import { DbUsageTracker } from '@leadgen/db/repo/usage';
 import {
   createEnqueue,
@@ -94,6 +95,7 @@ export function systemHealthDeps(): SystemHealthDeps {
         .orderBy(apiUsage.provider);
       return rows;
     },
+    getMailboxes: () => mailboxStatus(getDb()),
     redis: getRedis(),
     readFile: async (path) => {
       try {
