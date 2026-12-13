@@ -70,6 +70,8 @@ export interface StuckSend {
   kind: DraftKind;
   country: string;
   companyLabel: string;
+  /** Where the company name came from; `places` names need `<GoogleAttribution />`. */
+  nameSource: string;
   contactEmail: string | null;
 }
 
@@ -503,6 +505,7 @@ export async function stuckSends(db: DbOrTx, now: Date): Promise<StuckSend[]> {
       kind: draft.kind,
       country: company.country,
       companyLabel: company.name,
+      nameSource: company.nameSource,
       contactEmail: contact.email,
     })
     .from(draft)

@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { approvalHash } from '@leadgen/core/compliance';
-import { draft as draftTable, lead as leadTable, needSignal } from '@leadgen/db';
+import {
+  company as companyTable,
+  draft as draftTable,
+  lead as leadTable,
+  needSignal,
+} from '@leadgen/db';
 import {
   insertCompanyLead,
   insertContact,
@@ -17,6 +22,7 @@ import { closeE2eDb, e2eDb } from './helpers/db';
 import { messages } from './helpers/messages';
 
 const A = messages.Approvals;
+const common = messages.Common;
 
 test.afterAll(async () => {
   await closeE2eDb();
@@ -133,6 +139,10 @@ test('admin resolves sends in an unknown state: mark as sent, or not sent and re
     return s;
   };
   const sent = await stuck('IN');
+  await db
+    .update(companyTable)
+    .set({ nameSource: 'places' })
+    .where(eq(companyTable.id, sent.company.id));
   const notSent = await stuck('US');
 
   await signIn(page);
@@ -141,6 +151,14 @@ test('admin resolves sends in an unknown state: mark as sent, or not sent and re
   await expect(page.getByText(A.stuck.hint)).toBeVisible();
 
   const sentRow = page.getByTestId('stuck-send').filter({ hasText: sent.company.name });
+  // Hard rule 3: a Places-sourced name carries Google attribution; a website-sourced one does not.
+  await expect(sentRow.getByTestId('google-attribution')).toHaveText(common.attribution);
+  await expect(
+    page
+      .getByTestId('stuck-send')
+      .filter({ hasText: notSent.company.name })
+      .getByTestId('google-attribution'),
+  ).toHaveCount(0);
   await sentRow.getByRole('button', { name: A.stuck.markSent }).click();
   await expect(page.getByRole('status').filter({ hasText: A.stuck.markedSent })).toBeVisible();
   await expect(sentRow).toHaveCount(0);

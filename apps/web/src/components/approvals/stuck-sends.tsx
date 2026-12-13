@@ -3,7 +3,15 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@leadgen/ui';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  GoogleAttribution,
+} from '@leadgen/ui';
 import { useTRPC } from '@/lib/trpc/client';
 import { errorText } from './error-text';
 
@@ -14,6 +22,7 @@ import { errorText } from './error-text';
  */
 export function StuckSends() {
   const t = useTranslations('Approvals');
+  const common = useTranslations('Common');
   const format = useFormatter();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -67,6 +76,9 @@ export function StuckSends() {
                     {s.companyLabel} · {s.country} ·{' '}
                     {s.kind === 'follow_up' ? t('kind.follow_up_plain') : t(`kind.${s.kind}`)}
                   </p>
+                  {s.nameSource === 'places' ? (
+                    <GoogleAttribution label={common('attribution')} />
+                  ) : null}
                   <p className="text-slate-600">
                     {s.contactEmail} ·{' '}
                     {t('stuck.since', {

@@ -407,6 +407,7 @@ describe('stuck sends', () => {
         since: new Date(NOW.getTime() - 16 * 60_000),
         kind: 'first_touch',
         country: 'IN',
+        nameSource: 'places',
       }),
     ]);
   });
