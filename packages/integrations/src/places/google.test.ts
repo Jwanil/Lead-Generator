@@ -49,22 +49,85 @@ const make = (usage = usageFake(), cache = memCache()) => ({
   client: new GooglePlacesClient({ apiKey: KEY, usage: usage as never, cache }),
 });
 
-const details: PlaceDetails = {
+/** Realistic Places API (New) bodies: displayName/location use the raw API shapes. */
+const apiIn = {
   id: 'FAKE_IN_001',
-  displayName: 'Fake Smile Dental Clinic',
-  formattedAddress: '1 Test Road, Ahmedabad',
-  nationalPhoneNumber: '079 5550 0001',
+  displayName: { text: 'Fake Smile Dental Clinic', languageCode: 'en' },
+  formattedAddress: '12 Test Road, Navrangpura, Ahmedabad, Gujarat 380009, India',
+  nationalPhoneNumber: '098765 00001',
   websiteUri: 'https://smile.example',
   rating: 4.5,
-  userRatingCount: 10,
+  userRatingCount: 132,
   businessStatus: 'OPERATIONAL',
-  types: ['dentist'],
-  regularOpeningHours: { weekdayDescriptions: ['Monday: 9-5'] },
-  googleMapsUri: 'https://maps.google.example/?cid=1',
-  addressComponents: [],
-  location: { lat: 23, lng: 72 },
+  types: ['dentist', 'health', 'point_of_interest', 'establishment'],
+  regularOpeningHours: {
+    openNow: true,
+    periods: [{ open: { day: 1, hour: 9, minute: 0 }, close: { day: 1, hour: 18, minute: 0 } }],
+    weekdayDescriptions: ['Monday: 9:00 AM - 6:00 PM', 'Sunday: Closed'],
+  },
+  googleMapsUri: 'https://maps.google.com/?cid=1111111111',
+  addressComponents: [
+    {
+      longText: 'Ahmedabad',
+      shortText: 'Ahmedabad',
+      types: ['locality', 'political'],
+      languageCode: 'en',
+    },
+    {
+      longText: 'Gujarat',
+      shortText: 'GJ',
+      types: ['administrative_area_level_1', 'political'],
+      languageCode: 'en',
+    },
+  ],
+  location: { latitude: 23.0396, longitude: 72.5594 },
 };
-
+const apiUs = {
+  id: 'FAKE_US_001',
+  displayName: { text: 'Fake Lone Star Plumbing', languageCode: 'en' },
+  formattedAddress: '100 Test St, Austin, TX 78701, USA',
+  nationalPhoneNumber: '(512) 555-0101',
+  rating: 4.8,
+  userRatingCount: 57,
+  businessStatus: 'CLOSED_TEMPORARILY',
+  types: ['plumber', 'point_of_interest', 'establishment'],
+  googleMapsUri: 'https://maps.google.com/?cid=2222222222',
+  location: { latitude: 30.2672, longitude: -97.7431 },
+};
+const detailsIn: PlaceDetails = {
+  id: 'FAKE_IN_001',
+  displayName: 'Fake Smile Dental Clinic',
+  formattedAddress: apiIn.formattedAddress,
+  nationalPhoneNumber: '098765 00001',
+  websiteUri: 'https://smile.example',
+  rating: 4.5,
+  userRatingCount: 132,
+  businessStatus: 'OPERATIONAL',
+  types: ['dentist', 'health', 'point_of_interest', 'establishment'],
+  regularOpeningHours: { weekdayDescriptions: ['Monday: 9:00 AM - 6:00 PM', 'Sunday: Closed'] },
+  googleMapsUri: 'https://maps.google.com/?cid=1111111111',
+  addressComponents: [
+    { longText: 'Ahmedabad', shortText: 'Ahmedabad', types: ['locality', 'political'] },
+    { longText: 'Gujarat', shortText: 'GJ', types: ['administrative_area_level_1', 'political'] },
+  ],
+  location: { lat: 23.0396, lng: 72.5594 },
+};
+const detailsUs: PlaceDetails = {
+  id: 'FAKE_US_001',
+  displayName: 'Fake Lone Star Plumbing',
+  formattedAddress: '100 Test St, Austin, TX 78701, USA',
+  nationalPhoneNumber: '(512) 555-0101',
+  websiteUri: null,
+  rating: 4.8,
+  userRatingCount: 57,
+  businessStatus: 'CLOSED_TEMPORARILY',
+  types: ['plumber', 'point_of_interest', 'establishment'],
+  regularOpeningHours: null,
+  googleMapsUri: 'https://maps.google.com/?cid=2222222222',
+  addressComponents: [],
+  location: { lat: 30.2672, lng: -97.7431 },
+};
+const details = detailsIn;
 describe('GooglePlacesClient.textSearch', () => {
   it('posts the field-masked request, records usage and returns ids and token', async () => {
     let seen: { headers: Headers; body: unknown } | undefined;
@@ -174,7 +237,7 @@ describe('GooglePlacesClient.details', () => {
         mask = request.headers.get('x-goog-fieldmask');
         key = request.headers.get('x-goog-api-key');
         expect(new URL(request.url).search).toBe('');
-        return HttpResponse.json(details);
+        return HttpResponse.json(apiIn);
       }),
     );
     const { client, usage } = make();
@@ -185,6 +248,40 @@ describe('GooglePlacesClient.details', () => {
     expect(calls).toBe(1);
     expect(usage.records).toHaveLength(1);
     expect(usage.records[0]).toMatchObject({ endpoint: 'details', units: 1 });
+  });
+
+  it('maps a realistic IN body to PlaceDetails (and caches the mapped shape)', async () => {
+    server.use(http.get(`${BASE}/places/FAKE_IN_001`, () => HttpResponse.json(apiIn)));
+    const { client, cache } = make();
+    const d = await client.details('FAKE_IN_001');
+    expect(d).toEqual(detailsIn);
+    expect(typeof d?.displayName).toBe('string');
+    expect(d?.location).toEqual({ lat: 23.0396, lng: 72.5594 });
+    expect(cache.store.get('details:FAKE_IN_001')).toEqual(detailsIn);
+  });
+
+  it('maps a sparse US body with null/empty defaults', async () => {
+    server.use(http.get(`${BASE}/places/FAKE_US_001`, () => HttpResponse.json(apiUs)));
+    expect(await make().client.details('FAKE_US_001')).toEqual(detailsUs);
+  });
+
+  it('defaults every optional field when the body has only an id', async () => {
+    server.use(http.get(`${BASE}/places/BARE`, () => HttpResponse.json({ id: 'BARE' })));
+    expect(await make().client.details('BARE')).toEqual({
+      id: 'BARE',
+      displayName: '',
+      formattedAddress: null,
+      nationalPhoneNumber: null,
+      websiteUri: null,
+      rating: null,
+      userRatingCount: null,
+      businessStatus: null,
+      types: [],
+      regularOpeningHours: null,
+      googleMapsUri: null,
+      addressComponents: [],
+      location: null,
+    });
   });
 
   it('returns null on 404', async () => {
@@ -231,7 +328,7 @@ describe('GooglePlacesClient.details', () => {
       server.use(
         http.get(`${BASE}/places/FLAKY`, () => {
           calls += 1;
-          return calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(details);
+          return calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(apiIn);
         }),
       );
       const p = make().client.details('FLAKY');

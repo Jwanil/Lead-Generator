@@ -22,6 +22,50 @@ interface ApiLatLng {
   longitude: number;
 }
 const toLatLng = (p: ApiLatLng): LatLng => ({ lat: p.latitude, lng: p.longitude });
+interface ApiPlace {
+  id: string;
+  displayName?: { text?: string; languageCode?: string };
+  formattedAddress?: string;
+  nationalPhoneNumber?: string;
+  websiteUri?: string;
+  rating?: number;
+  userRatingCount?: number;
+  businessStatus?: string;
+  types?: string[];
+  regularOpeningHours?: { weekdayDescriptions?: string[] };
+  googleMapsUri?: string;
+  addressComponents?: { longText?: string; shortText?: string; types?: string[] }[];
+  location?: ApiLatLng;
+}
+const STATUSES: readonly string[] = ['OPERATIONAL', 'CLOSED_TEMPORARILY', 'CLOSED_PERMANENTLY'];
+
+/** Maps a raw Places API (New) place body to our PlaceDetails shape. */
+export function mapPlaceDetails(p: ApiPlace): PlaceDetails {
+  return {
+    id: p.id,
+    displayName: p.displayName?.text ?? '',
+    formattedAddress: p.formattedAddress ?? null,
+    nationalPhoneNumber: p.nationalPhoneNumber ?? null,
+    websiteUri: p.websiteUri ?? null,
+    rating: p.rating ?? null,
+    userRatingCount: p.userRatingCount ?? null,
+    businessStatus:
+      p.businessStatus && STATUSES.includes(p.businessStatus)
+        ? (p.businessStatus as PlaceDetails['businessStatus'])
+        : null,
+    types: p.types ?? [],
+    regularOpeningHours: p.regularOpeningHours
+      ? { weekdayDescriptions: p.regularOpeningHours.weekdayDescriptions ?? [] }
+      : null,
+    googleMapsUri: p.googleMapsUri ?? null,
+    addressComponents: (p.addressComponents ?? []).map((c) => ({
+      longText: c.longText ?? '',
+      shortText: c.shortText ?? '',
+      types: c.types ?? [],
+    })),
+    location: p.location ? toLatLng(p.location) : null,
+  };
+}
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export class GooglePlacesClient implements PlacesClient {
@@ -151,10 +195,11 @@ export class GooglePlacesClient implements PlacesClient {
         fieldMask: DETAILS_FIELD_MASK,
       },
       ctx,
-    )) as PlaceDetails | null;
+    )) as ApiPlace | null;
     if (!json) return null;
-    await this.o.cache.set(placeId, 'details', json);
-    return json;
+    const mapped = mapPlaceDetails(json);
+    await this.o.cache.set(placeId, 'details', mapped);
+    return mapped;
   }
 
   async reviews(placeId: string, ctx?: CallCtx): Promise<PlaceReviewSnippet[]> {
