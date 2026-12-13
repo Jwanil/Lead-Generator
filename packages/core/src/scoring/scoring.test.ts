@@ -113,15 +113,16 @@ describe('conversion', () => {
     expect(Math.round(0.8 * 90)).toBe(72);
     expect(gradeFor(72)).toBe('B');
   });
-  it('blends fit and engagement after a reply (60 and 70 gives 67)', () => {
-    const base = fixtures.find((f) => f.name.startsWith('us-plumber'))!.input;
-    // pick a config with a fit near 60 is not needed: assert the formula on the real fit
+  it('blends fit and engagement after a reply (fit 60 and engagement 70 gives 67, B)', () => {
+    const base = fixtures.find((f) => f.name.startsWith('in-clinic-no-site'))!.input;
     const events = [ev('interested', 1), ev('asked_price', 2), ev('asked_scope', 3)];
     expect(engagementScore(events).engagement).toBe(70);
     const r = scoreLead({ ...base, hasReply: true, engagementEvents: events }, C);
+    expect(r.fit).toBe(60);
     expect(r.engagement).toBe(70);
-    expect(r.conversion).toBe(Math.round(0.35 * r.fit + 0.65 * 70));
-    expect(Math.round(0.35 * 60 + 0.65 * 70)).toBe(67);
+    expect(r.conversion).toBe(67);
+    expect(gradeFor(r.conversion)).toBe('B');
+    expect(r.grade).toBe('B');
   });
   it('subtracts the no-reply penalty once the sequence is exhausted, clamped at 0', () => {
     const base = fixtures.find((f) => f.name.startsWith('us-plumber'))!.input;
