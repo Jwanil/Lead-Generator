@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { insertCompanyLead } from '@leadgen/db/testing';
 import { signIn } from './helpers/auth';
-import { closeE2eDb, e2eDb } from './helpers/db';
+import { closeE2eDb, e2eDb, resetE2eState } from './helpers/db';
 import { messages } from './helpers/messages';
 
 const NAMES = {
@@ -12,6 +12,7 @@ const NAMES = {
 };
 
 test.beforeAll(async () => {
+  await resetE2eState();
   const db = e2eDb();
   const mk = (preset: 'IN' | 'US', name: string, grade: 'A' | 'C', conversion: number) =>
     insertCompanyLead(db, preset, {

@@ -5,8 +5,10 @@ import { audit, needSignal, scoreEvent } from '@leadgen/db';
 import { insertCompanyLead } from '@leadgen/db/testing';
 import { E2E_DATA_DIR } from './constants';
 import { signIn } from './helpers/auth';
-import { closeE2eDb, e2eDb } from './helpers/db';
+import { closeE2eDb, e2eDb, resetE2eState } from './helpers/db';
 import { messages } from './helpers/messages';
+
+test.beforeAll(resetE2eState);
 
 test.afterAll(closeE2eDb);
 

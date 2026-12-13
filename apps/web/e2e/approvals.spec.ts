@@ -16,13 +16,14 @@ import {
   TEST_COMPANY_DETAILS,
   type Preset,
 } from '@leadgen/db/testing';
-// Only these helpers: the barrel also loads integration fixtures Playwright cannot import.
 import { signIn } from './helpers/auth';
-import { closeE2eDb, e2eDb } from './helpers/db';
+import { closeE2eDb, e2eDb, resetE2eState } from './helpers/db';
 import { messages } from './helpers/messages';
 
 const A = messages.Approvals;
 const common = messages.Common;
+
+test.beforeAll(resetE2eState);
 
 test.afterAll(async () => {
   await closeE2eDb();

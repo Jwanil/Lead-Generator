@@ -1,18 +1,14 @@
-import { sql } from 'drizzle-orm';
 import { expect, test } from '@playwright/test';
 import { insertCompanyLead, insertMessage } from '@leadgen/db/testing';
 import { signIn } from './helpers/auth';
-import { closeE2eDb, e2eDb } from './helpers/db';
+import { closeE2eDb, e2eDb, resetE2eState } from './helpers/db';
 import { messages } from './helpers/messages';
 
 const t = messages.Overview;
 
+test.beforeAll(resetE2eState);
+
 test.afterAll(async () => {
-  // Leave the shared e2e database as other specs expect it: no leads.
-  const db = e2eDb();
-  await db.execute(sql`DELETE FROM company`);
-  await db.execute(sql`DELETE FROM campaign`);
-  await db.execute(sql`DELETE FROM api_usage`);
   await closeE2eDb();
 });
 

@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 import { STARTER_CAMPAIGNS } from '@leadgen/core/campaigns';
 import { signIn } from './helpers/auth';
 import { messages } from './helpers/messages';
+import { resetE2eState } from './helpers/db';
+
+test.beforeAll(resetE2eState);
 
 const m = messages.Campaigns;
 const us = STARTER_CAMPAIGNS.find((c) => c.country === 'US')!;

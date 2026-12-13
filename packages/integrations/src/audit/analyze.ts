@@ -2,7 +2,7 @@ import * as cheerio from 'cheerio';
 import { franc } from 'franc';
 import type { AuditSummary } from '@leadgen/core/needs';
 import type { CrawlResult } from '../crawler/types';
-import fingerprintData from './fingerprints.json';
+import fingerprintData from './fingerprints.json' with { type: 'json' };
 import type { LighthouseScores, RenderResult, SiteAnalysis } from './types';
 
 /** Local parts that make an address a role address. */
