@@ -125,6 +125,29 @@ describe('GmailPoller', () => {
     expect(r.cursor).toBe('9000');
   });
 
+  it('skips a history message that 404s on fetch and still advances the cursor', async () => {
+    const { poller } = setup();
+    server.use(
+      http.get(`${BASE}/history`, () =>
+        HttpResponse.json({
+          historyId: '7000',
+          history: [
+            { messagesAdded: [{ message: { id: 'gone', threadId: 'tg' } }] },
+            { messagesAdded: [{ message: { id: 'kept', threadId: 'tk' } }] },
+          ],
+        }),
+      ),
+      http.get(`${BASE}/messages/:id`, ({ params }) => {
+        const id = String(params.id);
+        if (id === 'gone') return HttpResponse.json({}, { status: 404 });
+        return HttpResponse.json({ id, threadId: `t${id}`, raw: rawMsg(id) });
+      }),
+    );
+    const r = await poller.poll('5000');
+    expect(r.messages.map((m) => m.providerMsgId)).toEqual(['kept']);
+    expect(r.cursor).toBe('7000');
+  });
+
   it('surfaces non-404 history errors without leaking the token', async () => {
     const { poller } = setup();
     server.use(http.get(`${BASE}/history`, () => HttpResponse.json({}, { status: 500 })));

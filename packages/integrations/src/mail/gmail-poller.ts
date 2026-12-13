@@ -52,10 +52,20 @@ export class GmailPoller implements MailboxPoller {
     }
     const messages: InboundEmail[] = [];
     for (const ref of refs) {
-      const m = await this.get<{ id: string; threadId?: string; raw: string }>(
-        `/messages/${encodeURIComponent(ref.id)}`,
-        { format: 'raw' },
-      );
+      let m: { id: string; threadId?: string; raw: string };
+      try {
+        m = await this.get<{ id: string; threadId?: string; raw: string }>(
+          `/messages/${encodeURIComponent(ref.id)}`,
+          { format: 'raw' },
+        );
+      } catch (err) {
+        // Added then deleted before the poll: history still lists it. Skip, keep polling.
+        if (err instanceof GmailHttpError && err.status === 404) {
+          console.warn(`gmail poll: message ${ref.id} not found (404), skipping`);
+          continue;
+        }
+        throw err;
+      }
       messages.push(
         await parseRawEmail(Buffer.from(m.raw, 'base64url'), {
           providerMsgId: m.id,
