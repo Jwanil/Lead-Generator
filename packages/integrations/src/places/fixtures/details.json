@@ -1,0 +1,786 @@
+{
+  "FAKE_IN_001": {
+    "id": "FAKE_IN_001",
+    "displayName": "Fake Smile Dental Clinic",
+    "formattedAddress": "1 Test Road, Navrangpura, Ahmedabad 380009",
+    "nationalPhoneNumber": "079 5550 0001",
+    "websiteUri": "https://smile-dental-one.example",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["dentist", "health", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_IN_001",
+    "addressComponents": [
+      {
+        "longText": "Navrangpura",
+        "shortText": "Navrangpura",
+        "types": ["sublocality_level_1", "sublocality", "political"]
+      },
+      {
+        "longText": "Ahmedabad",
+        "shortText": "Ahmedabad",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Gujarat",
+        "shortText": "GJ",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "India",
+        "shortText": "IN",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 23.032,
+      "lng": 72.55199999999999
+    }
+  },
+  "FAKE_IN_002": {
+    "id": "FAKE_IN_002",
+    "displayName": "Fake Bright Teeth Care",
+    "formattedAddress": "2 Test Road, Satellite, Ahmedabad 380015",
+    "nationalPhoneNumber": "098250 00002",
+    "websiteUri": null,
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["dentist", "health", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_IN_002",
+    "addressComponents": [
+      {
+        "longText": "Satellite",
+        "shortText": "Satellite",
+        "types": ["sublocality_level_1", "sublocality", "political"]
+      },
+      {
+        "longText": "Ahmedabad",
+        "shortText": "Ahmedabad",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Gujarat",
+        "shortText": "GJ",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "India",
+        "shortText": "IN",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 23.034000000000002,
+      "lng": 72.554
+    }
+  },
+  "FAKE_IN_003": {
+    "id": "FAKE_IN_003",
+    "displayName": "Fake Pearl Dental Studio",
+    "formattedAddress": "3 Test Road, Bopal, Ahmedabad 380058",
+    "nationalPhoneNumber": "098250 00003",
+    "websiteUri": null,
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["dentist", "health", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_IN_003",
+    "addressComponents": [
+      {
+        "longText": "Bopal",
+        "shortText": "Bopal",
+        "types": ["sublocality_level_1", "sublocality", "political"]
+      },
+      {
+        "longText": "Ahmedabad",
+        "shortText": "Ahmedabad",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Gujarat",
+        "shortText": "GJ",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "India",
+        "shortText": "IN",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 23.036,
+      "lng": 72.556
+    }
+  },
+  "FAKE_IN_004": {
+    "id": "FAKE_IN_004",
+    "displayName": "Fake Whatsapp Dental Point",
+    "formattedAddress": "4 Test Road, Maninagar, Ahmedabad 380008",
+    "nationalPhoneNumber": "098250 00004",
+    "websiteUri": "https://wa.me/9198250000004",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["dentist", "health", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_IN_004",
+    "addressComponents": [
+      {
+        "longText": "Maninagar",
+        "shortText": "Maninagar",
+        "types": ["sublocality_level_1", "sublocality", "political"]
+      },
+      {
+        "longText": "Ahmedabad",
+        "shortText": "Ahmedabad",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Gujarat",
+        "shortText": "GJ",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "India",
+        "shortText": "IN",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 23.038,
+      "lng": 72.55799999999999
+    }
+  },
+  "FAKE_IN_005": {
+    "id": "FAKE_IN_005",
+    "displayName": "Fake JustDial Dental Hub",
+    "formattedAddress": "5 Test Road, Vastrapur, Ahmedabad 380054",
+    "nationalPhoneNumber": "098250 00005",
+    "websiteUri": "https://www.justdial.com/Ahmedabad/Fake-Dental-Hub",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["dentist", "health", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_IN_005",
+    "addressComponents": [
+      {
+        "longText": "Vastrapur",
+        "shortText": "Vastrapur",
+        "types": ["sublocality_level_1", "sublocality", "political"]
+      },
+      {
+        "longText": "Ahmedabad",
+        "shortText": "Ahmedabad",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Gujarat",
+        "shortText": "GJ",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "India",
+        "shortText": "IN",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 23.040000000000003,
+      "lng": 72.56
+    }
+  },
+  "FAKE_IN_006": {
+    "id": "FAKE_IN_006",
+    "displayName": "Fake Family Dental Care",
+    "formattedAddress": "6 Test Road, Thaltej, Ahmedabad 380054",
+    "nationalPhoneNumber": "079 5550 0006",
+    "websiteUri": "https://family-dental-six.example",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["dentist", "health", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_IN_006",
+    "addressComponents": [
+      {
+        "longText": "Thaltej",
+        "shortText": "Thaltej",
+        "types": ["sublocality_level_1", "sublocality", "political"]
+      },
+      {
+        "longText": "Ahmedabad",
+        "shortText": "Ahmedabad",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Gujarat",
+        "shortText": "GJ",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "India",
+        "shortText": "IN",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 23.042,
+      "lng": 72.562
+    }
+  },
+  "FAKE_IN_007": {
+    "id": "FAKE_IN_007",
+    "displayName": "Fake Family Dental Care (Thaltej)",
+    "formattedAddress": "6 Test Road, Thaltej, Ahmedabad 380054",
+    "nationalPhoneNumber": "079 5550 0006",
+    "websiteUri": "https://family-dental-six.example",
+    "rating": 4.3,
+    "userRatingCount": 12,
+    "businessStatus": "OPERATIONAL",
+    "types": ["dentist", "health", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_IN_007",
+    "addressComponents": [
+      {
+        "longText": "Thaltej",
+        "shortText": "Thaltej",
+        "types": ["sublocality_level_1", "sublocality", "political"]
+      },
+      {
+        "longText": "Ahmedabad",
+        "shortText": "Ahmedabad",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Gujarat",
+        "shortText": "GJ",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "India",
+        "shortText": "IN",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 23.042,
+      "lng": 72.562
+    }
+  },
+  "FAKE_IN_008": {
+    "id": "FAKE_IN_008",
+    "displayName": "Fake Old Town Dental Clinic",
+    "formattedAddress": "8 Test Road, Ellisbridge, Ahmedabad 380006",
+    "nationalPhoneNumber": "079 5550 0008",
+    "websiteUri": "https://old-town-dental.example",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "CLOSED_PERMANENTLY",
+    "types": ["dentist", "health", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_IN_008",
+    "addressComponents": [
+      {
+        "longText": "Ellisbridge",
+        "shortText": "Ellisbridge",
+        "types": ["sublocality_level_1", "sublocality", "political"]
+      },
+      {
+        "longText": "Ahmedabad",
+        "shortText": "Ahmedabad",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Gujarat",
+        "shortText": "GJ",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "India",
+        "shortText": "IN",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 23.046,
+      "lng": 72.566
+    }
+  },
+  "FAKE_US_001": {
+    "id": "FAKE_US_001",
+    "displayName": "Fake Lone Star Plumbing",
+    "formattedAddress": "101 Test St, Austin, TX 78701",
+    "nationalPhoneNumber": "(512) 555-0101",
+    "websiteUri": "https://lonestar-plumbing.example",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["plumber", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_US_001",
+    "addressComponents": [
+      {
+        "longText": "Downtown",
+        "shortText": "Downtown",
+        "types": ["neighborhood", "political"]
+      },
+      {
+        "longText": "Austin",
+        "shortText": "Austin",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Texas",
+        "shortText": "TX",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "United States",
+        "shortText": "US",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 30.272,
+      "lng": -97.738
+    }
+  },
+  "FAKE_US_002": {
+    "id": "FAKE_US_002",
+    "displayName": "Fake Quick Fix Plumbers",
+    "formattedAddress": "102 Test St, Austin, TX 78702",
+    "nationalPhoneNumber": "(512) 555-0102",
+    "websiteUri": null,
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["plumber", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_US_002",
+    "addressComponents": [
+      {
+        "longText": "East Austin",
+        "shortText": "East Austin",
+        "types": ["neighborhood", "political"]
+      },
+      {
+        "longText": "Austin",
+        "shortText": "Austin",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Texas",
+        "shortText": "TX",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "United States",
+        "shortText": "US",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 30.274,
+      "lng": -97.73599999999999
+    }
+  },
+  "FAKE_US_003": {
+    "id": "FAKE_US_003",
+    "displayName": "Fake Barton Springs Plumbing",
+    "formattedAddress": "103 Test St, Austin, TX 78704",
+    "nationalPhoneNumber": "(512) 555-0103",
+    "websiteUri": null,
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["plumber", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_US_003",
+    "addressComponents": [
+      {
+        "longText": "Zilker",
+        "shortText": "Zilker",
+        "types": ["neighborhood", "political"]
+      },
+      {
+        "longText": "Austin",
+        "shortText": "Austin",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Texas",
+        "shortText": "TX",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "United States",
+        "shortText": "US",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 30.276,
+      "lng": -97.734
+    }
+  },
+  "FAKE_US_004": {
+    "id": "FAKE_US_004",
+    "displayName": "Fake Social Plumbing Co",
+    "formattedAddress": "104 Test St, Austin, TX 78745",
+    "nationalPhoneNumber": "(512) 555-0104",
+    "websiteUri": "https://www.facebook.com/fake-social-plumbing",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["plumber", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_US_004",
+    "addressComponents": [
+      {
+        "longText": "South Austin",
+        "shortText": "South Austin",
+        "types": ["neighborhood", "political"]
+      },
+      {
+        "longText": "Austin",
+        "shortText": "Austin",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Texas",
+        "shortText": "TX",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "United States",
+        "shortText": "US",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 30.278,
+      "lng": -97.732
+    }
+  },
+  "FAKE_US_005": {
+    "id": "FAKE_US_005",
+    "displayName": "Fake Capital City Plumbing",
+    "formattedAddress": "105 Test St, Austin, TX 78731",
+    "nationalPhoneNumber": "(512) 555-0105",
+    "websiteUri": "https://capital-plumbing.example",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["plumber", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_US_005",
+    "addressComponents": [
+      {
+        "longText": "Northwest Hills",
+        "shortText": "Northwest Hills",
+        "types": ["neighborhood", "political"]
+      },
+      {
+        "longText": "Austin",
+        "shortText": "Austin",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Texas",
+        "shortText": "TX",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "United States",
+        "shortText": "US",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 30.28,
+      "lng": -97.72999999999999
+    }
+  },
+  "FAKE_US_006": {
+    "id": "FAKE_US_006",
+    "displayName": "Fake Capital City Plumbing LLC",
+    "formattedAddress": "105 Test St Ste B, Austin, TX 78731",
+    "nationalPhoneNumber": "(512) 555-0106",
+    "websiteUri": "https://capital-plumbing.example/contact",
+    "rating": 4.3,
+    "userRatingCount": 9,
+    "businessStatus": "OPERATIONAL",
+    "types": ["plumber", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_US_006",
+    "addressComponents": [
+      {
+        "longText": "Northwest Hills",
+        "shortText": "Northwest Hills",
+        "types": ["neighborhood", "political"]
+      },
+      {
+        "longText": "Austin",
+        "shortText": "Austin",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Texas",
+        "shortText": "TX",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "United States",
+        "shortText": "US",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 30.28,
+      "lng": -97.72999999999999
+    }
+  },
+  "FAKE_US_007": {
+    "id": "FAKE_US_007",
+    "displayName": "Fake Hill Country Plumbers",
+    "formattedAddress": "107 Test St, Austin, TX 78750",
+    "nationalPhoneNumber": "(512) 555-0107",
+    "websiteUri": "https://hillcountry-plumbers.example",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "OPERATIONAL",
+    "types": ["plumber", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_US_007",
+    "addressComponents": [
+      {
+        "longText": "Anderson Mill",
+        "shortText": "Anderson Mill",
+        "types": ["neighborhood", "political"]
+      },
+      {
+        "longText": "Austin",
+        "shortText": "Austin",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Texas",
+        "shortText": "TX",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "United States",
+        "shortText": "US",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 30.284,
+      "lng": -97.726
+    }
+  },
+  "FAKE_US_008": {
+    "id": "FAKE_US_008",
+    "displayName": "Fake Weekend Plumbing",
+    "formattedAddress": "108 Test St, Austin, TX 78758",
+    "nationalPhoneNumber": "(512) 555-0108",
+    "websiteUri": "https://weekend-plumbing.example",
+    "rating": 4.3,
+    "userRatingCount": 40,
+    "businessStatus": "CLOSED_TEMPORARILY",
+    "types": ["plumber", "point_of_interest", "establishment"],
+    "regularOpeningHours": {
+      "weekdayDescriptions": [
+        "Monday: 9:00 AM – 6:00 PM",
+        "Tuesday: 9:00 AM – 6:00 PM",
+        "Wednesday: 9:00 AM – 6:00 PM",
+        "Thursday: 9:00 AM – 6:00 PM",
+        "Friday: 9:00 AM – 6:00 PM",
+        "Saturday: 9:00 AM – 2:00 PM",
+        "Sunday: Closed"
+      ]
+    },
+    "googleMapsUri": "https://maps.google.example/?cid=FAKE_US_008",
+    "addressComponents": [
+      {
+        "longText": "North Lamar",
+        "shortText": "North Lamar",
+        "types": ["neighborhood", "political"]
+      },
+      {
+        "longText": "Austin",
+        "shortText": "Austin",
+        "types": ["locality", "political"]
+      },
+      {
+        "longText": "Texas",
+        "shortText": "TX",
+        "types": ["administrative_area_level_1", "political"]
+      },
+      {
+        "longText": "United States",
+        "shortText": "US",
+        "types": ["country", "political"]
+      }
+    ],
+    "location": {
+      "lat": 30.285999999999998,
+      "lng": -97.72399999999999
+    }
+  }
+}

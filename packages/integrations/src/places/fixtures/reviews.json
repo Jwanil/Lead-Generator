@@ -1,0 +1,34 @@
+{
+  "FAKE_IN_001": [
+    {
+      "text": "Friendly staff, but the website is hard to use on a phone.",
+      "rating": 4
+    },
+    {
+      "text": "Booking an appointment was slow.",
+      "rating": 3
+    }
+  ],
+  "FAKE_IN_002": [
+    {
+      "text": "Great care, wish I could book online.",
+      "rating": 5
+    }
+  ],
+  "FAKE_US_001": [
+    {
+      "text": "Fixed our leak fast. Hard to find their prices online.",
+      "rating": 5
+    },
+    {
+      "text": "Called three times before anyone answered.",
+      "rating": 2
+    }
+  ],
+  "FAKE_US_002": [
+    {
+      "text": "Quick and fair.",
+      "rating": 5
+    }
+  ]
+}
