@@ -9,7 +9,20 @@
     "LOG_LEVEL",
     "DATA_DIR",
     "TZ",
-    "NODE_ENV"
+    "NODE_ENV",
+    "PLACES_PROVIDER",
+    "SEARCH_PROVIDER",
+    "GEMINI_GROUNDING",
+    "SITE_FETCH_MODE",
+    "PERF_PROVIDER",
+    "LLM_PROVIDER",
+    "MAILER",
+    "CALENDAR_PROVIDER",
+    "NOTIFIER",
+    "GSHEETS_ENABLED",
+    "TEST_DB_SUFFIX",
+    "TEST_REDIS_DB",
+    "E2E_PORT"
   ],
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**", "dist/**"] },

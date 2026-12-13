@@ -5,6 +5,8 @@ import {
   E2E_DATABASE_URL,
   E2E_EMAIL,
   E2E_PASSWORD_HASH,
+  E2E_PORT,
+  E2E_REDIS_URL,
 } from './e2e/constants';
 
 // Optional: run against an existing Chrome/Chromium instead of Playwright's bundled one
@@ -29,7 +31,8 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'pnpm build && pnpm start',
+    // Same as `pnpm start`, but on E2E_PORT (default 3000).
+    command: `pnpm build && pnpm exec next start -H 127.0.0.1 -p ${E2E_PORT}`,
     url: `${E2E_BASE_URL}/sign-in`,
     // Never silently reuse a server that may carry different env or stale code in CI.
     reuseExistingServer: !process.env.CI,
@@ -44,7 +47,7 @@ export default defineConfig({
       AUTH_TRUST_HOST: 'true',
       AUTH_URL: E2E_BASE_URL,
       DATABASE_URL: E2E_DATABASE_URL,
-      REDIS_URL: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379',
+      REDIS_URL: E2E_REDIS_URL,
     },
   },
 });

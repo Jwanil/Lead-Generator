@@ -29,6 +29,10 @@ Edit `.env.local` (repo root):
    `ADMIN_PASSWORD_HASH='$2b$12$...'`. `pnpm start` passes `.env.local` to Docker Compose, and the backup scripts read it without shell expansion and strip the surrounding quotes. An unquoted or double-quoted value may be expanded and break sign-in.
 4. `BACKUP_PASSPHRASE`: required for `pnpm backup`; keep a copy off this machine.
 
+You do not set the database passwords. On the first `pnpm start` (or `pnpm dev:deps`), the scripts generate `POSTGRES_PASSWORD` and `REDIS_PASSWORD` into `.env.local` (`openssl rand -hex 24`) and rewrite `DATABASE_URL`, `DATABASE_URL_TEST` and `REDIS_URL` to use them, but only lines that are missing or still hold the defaults from `.env.example`. A URL you changed yourself is left alone. The passwords are never regenerated. Redis reads its password from a file inside the container, and the backup scripts pass the Postgres password through `PGPASSWORD`, so neither shows up in `ps`.
+
+Upgrading an existing install: Docker volumes created before this change still have the old `leadgen` Postgres password. The next `pnpm start` (or `pnpm dev:deps`) sets the generated one with `ALTER ROLE` inside the container, so nothing else is needed.
+
 Then start everything:
 
 ```bash
@@ -39,7 +43,7 @@ This checks `.env.local` (it refuses to start if `AUTH_SECRET`, `ADMIN_EMAIL` or
 
 Dates on the dashboard use this computer's time zone: `pnpm start` detects it and passes it to the containers (set `TZ` in `.env.local` to override).
 
-Optional host-port overrides if a default port is taken: `POSTGRES_PORT` (5432), `REDIS_PORT` (6379), `WEB_PORT` (3000). Export them in your shell (Compose reads them from the environment). If you change `POSTGRES_PORT` or `REDIS_PORT`, also change the port in `DATABASE_URL` / `REDIS_URL` in `.env.local`, because `pnpm dev`, `pnpm db:migrate` and the backup scripts run on the host and use those URLs. Environment variables you export win over values in `.env.local`.
+Optional host-port overrides if a default port is taken: `POSTGRES_PORT` (5432), `REDIS_PORT` (6379), `WEB_PORT` (3000). Export them in your shell (Compose reads them from the environment). The first `pnpm start` / `pnpm dev:deps` writes the ports you exported into the generated URLs. If you change `POSTGRES_PORT` or `REDIS_PORT` later, also change the port in `DATABASE_URL` / `REDIS_URL` in `.env.local`, because `pnpm dev`, `pnpm db:migrate` and the backup scripts run on the host and use those URLs. Environment variables you export win over values in `.env.local`.
 
 `docker compose up -d` on its own starts only Postgres and Redis; the app containers (migrate, web, worker) are in the `app` profile that `pnpm start` and `pnpm stop` enable.
 
@@ -66,7 +70,19 @@ Before finishing any change: `pnpm lint && pnpm typecheck && pnpm test`. CI also
 docker compose exec -T postgres psql -U leadgen -d leadgen -c 'CREATE DATABASE leadgen_test'
 ```
 
-`pnpm test:e2e` builds and starts the web app on port 3000 against its own `leadgen_e2e` database, which it creates and migrates.
+`pnpm test:e2e` builds and starts the web app on port 3000 against its own `leadgen_e2e` database, which it creates and migrates, and Redis database 15.
+
+Running several checkouts at once (for example git worktrees) against one Postgres and Redis: give each its own values for these optional, test-only variables, exported in the shell (see "Test isolation" in `.env.example`):
+
+| Variable | Effect | Default |
+| --- | --- | --- |
+| `TEST_DB_SUFFIX` | Appended to every test database name: `_w3` gives `leadgen_test_w3`, `leadgen_worker_test_w3`, `leadgen_web_test_w3`, `leadgen_backup_test_w3`, `leadgen_e2e_w3`. `_` plus lower-case letters and digits. | empty |
+| `TEST_REDIS_DB` | Redis database index (0–15) for tests and the e2e server. Use 1–14 per worktree. | Vitest: `REDIS_URL`'s (0); e2e: 15 |
+| `E2E_PORT` | Port of the `pnpm test:e2e` web server. | 3000 |
+
+```bash
+TEST_DB_SUFFIX=_w3 TEST_REDIS_DB=3 E2E_PORT=3003 pnpm test && TEST_DB_SUFFIX=_w3 TEST_REDIS_DB=3 E2E_PORT=3003 pnpm test:e2e
+```
 
 Turbo runs tasks in strict env mode: a variable you export only reaches `pnpm test`, `pnpm dev` and the other turbo tasks if it is listed in `globalPassThroughEnv` in `turbo.json` (for example `DATABASE_URL`, `LOG_LEVEL`, `DATA_DIR`, `TZ`, `NODE_ENV`). Add new ones there.
 

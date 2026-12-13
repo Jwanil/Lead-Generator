@@ -4,7 +4,11 @@ import pino from 'pino';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createSystemProcessor } from './system';
 
-const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379');
+// TEST_REDIS_DB (optional, 0-15) moves the test to its own Redis database, so worktrees that
+// share one Redis do not see each other's keys (see .env.example, "Test isolation").
+const redisUrl = new URL(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379');
+if (process.env.TEST_REDIS_DB) redisUrl.pathname = `/${Number(process.env.TEST_REDIS_DB)}`;
+const redis = new Redis(redisUrl.toString());
 const key = `leadgen:test:${randomUUID()}:heartbeat`;
 
 afterAll(async () => {
