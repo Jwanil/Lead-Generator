@@ -258,16 +258,18 @@ export async function getLeadDetail(db: DbOrTx, leadId: string): Promise<LeadDet
 }
 
 /**
- * A person checked the details: name, phone and address become `manual` (so the Places
- * refresh no longer overwrites them), with who and when, plus a details.confirmed activity.
+ * A person checked the details. Only fields that are present AND differ from the stored value
+ * are written and marked `manual` (so the Places refresh stops overwriting just those).
+ * `undefined` means "not touched": a hidden phone is never passed, so it is never overwritten.
+ * confirmed_by/at and a details.confirmed activity are always recorded.
  */
 export async function confirmCompanyDetails(
   db: DbOrTx,
   a: {
     leadId: string;
-    name: string;
-    phoneE164: string | null;
-    addressText: string | null;
+    name?: string;
+    phoneE164?: string | null;
+    addressText?: string | null;
     userId: string;
   },
 ): Promise<void> {
@@ -277,24 +279,34 @@ export async function confirmCompanyDetails(
       .from(lead)
       .where(eq(lead.id, a.leadId));
     if (!l) throw new Error(`lead not found: ${a.leadId}`);
-    await tx
-      .update(company)
-      .set({
-        name: a.name,
-        nameSource: 'manual',
-        phoneE164: a.phoneE164,
-        phoneSource: 'manual',
-        addressText: a.addressText,
-        addressSource: 'manual',
-        confirmedBy: a.userId,
-        confirmedAt: new Date(),
-      })
-      .where(eq(company.id, l.companyId));
+    const [cur] = await tx.select().from(company).where(eq(company.id, l.companyId));
+    if (!cur) throw new Error(`company not found: ${l.companyId}`);
+    const set: Partial<typeof company.$inferInsert> = {
+      confirmedBy: a.userId,
+      confirmedAt: new Date(),
+    };
+    const changed: string[] = [];
+    if (a.name !== undefined && a.name !== cur.name) {
+      set.name = a.name;
+      set.nameSource = 'manual';
+      changed.push('name');
+    }
+    if (a.phoneE164 !== undefined && a.phoneE164 !== cur.phoneE164) {
+      set.phoneE164 = a.phoneE164;
+      set.phoneSource = 'manual';
+      changed.push('phone');
+    }
+    if (a.addressText !== undefined && a.addressText !== cur.addressText) {
+      set.addressText = a.addressText;
+      set.addressSource = 'manual';
+      changed.push('address');
+    }
+    await tx.update(company).set(set).where(eq(company.id, l.companyId));
     await recordActivity(tx, {
       leadId: a.leadId,
       actor: 'user',
       type: ACTIVITY_TYPES.detailsConfirmed,
-      payload: { userId: a.userId },
+      payload: { userId: a.userId, changed },
     });
   });
 }

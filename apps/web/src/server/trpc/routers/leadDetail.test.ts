@@ -142,6 +142,43 @@ describe('confirmDetails', () => {
     expect(acts.map((a) => a.type)).toContain('details.confirmed');
   });
 
+  describe.each<Preset>(['IN', 'US'])('partial confirm (%s)', (preset) => {
+    it('keeps the stored phone when none is sent and marks only changed fields manual', async () => {
+      const { caller } = await createTestCaller({ db, role: 'sales' });
+      const { lead: l, company: co } = await insertCompanyLead(db, preset);
+      const [before] = await db.select().from(company).where(eq(company.id, co.id));
+      await caller.leadDetail.confirmDetails({
+        leadId: l.id,
+        name: 'Renamed Co',
+        confirmed: true,
+      });
+      const [row] = await db.select().from(company).where(eq(company.id, co.id));
+      expect(row!.phoneE164).toBe(before!.phoneE164);
+      expect(row!.phoneSource).toBe(before!.phoneSource);
+      expect(row!.addressSource).toBe(before!.addressSource);
+      expect(row).toMatchObject({ name: 'Renamed Co', nameSource: 'manual' });
+    });
+
+    it('does not mark unchanged fields manual', async () => {
+      const { caller } = await createTestCaller({ db, role: 'sales' });
+      const { lead: l, company: co } = await insertCompanyLead(db, preset);
+      const [before] = await db.select().from(company).where(eq(company.id, co.id));
+      await caller.leadDetail.confirmDetails({
+        leadId: l.id,
+        name: before!.name,
+        addressText: before!.addressText,
+        confirmed: true,
+      });
+      const [row] = await db.select().from(company).where(eq(company.id, co.id));
+      expect(row).toMatchObject({
+        nameSource: before!.nameSource,
+        phoneSource: before!.phoneSource,
+        addressSource: before!.addressSource,
+      });
+      expect(row!.confirmedAt).toBeInstanceOf(Date);
+    });
+  });
+
   it('needs confirmed: true, and is forbidden to a viewer', async () => {
     const viewer = await createTestCaller({ db, role: 'viewer' });
     const { lead: l } = await insertCompanyLead(db, 'US');

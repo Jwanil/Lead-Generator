@@ -147,4 +147,45 @@ describe('confirmCompanyDetails', () => {
     const acts = await db.select().from(activity).where(eq(activity.leadId, l.id));
     expect(acts.map((a) => a.type)).toEqual(['details.confirmed']);
   });
+
+  describe.each<Preset>(['IN', 'US'])('only changed fields (%s)', (preset) => {
+    it('leaves a phone that is not passed untouched and marks only changed fields manual', async () => {
+      const user = await insertUser(db, 'sales');
+      const { lead: l, company: co } = await insertCompanyLead(db, preset);
+      const [before] = await db.select().from(company).where(eq(company.id, co.id));
+      expect(before!.phoneE164).not.toBeNull();
+      await confirmCompanyDetails(db, {
+        leadId: l.id,
+        name: 'Renamed Co',
+        addressText: before!.addressText,
+        userId: user.id,
+      });
+      const [row] = await db.select().from(company).where(eq(company.id, co.id));
+      expect(row!.phoneE164).toBe(before!.phoneE164);
+      expect(row!.phoneSource).toBe(before!.phoneSource);
+      expect(row!.addressSource).toBe(before!.addressSource);
+      expect(row!.addressText).toBe(before!.addressText);
+      expect(row).toMatchObject({ name: 'Renamed Co', nameSource: 'manual', confirmedBy: user.id });
+    });
+
+    it('does not mark unchanged values manual', async () => {
+      const user = await insertUser(db, 'sales');
+      const { lead: l, company: co } = await insertCompanyLead(db, preset);
+      const [before] = await db.select().from(company).where(eq(company.id, co.id));
+      await confirmCompanyDetails(db, {
+        leadId: l.id,
+        name: before!.name,
+        phoneE164: before!.phoneE164,
+        addressText: before!.addressText,
+        userId: user.id,
+      });
+      const [row] = await db.select().from(company).where(eq(company.id, co.id));
+      expect(row).toMatchObject({
+        nameSource: before!.nameSource,
+        phoneSource: before!.phoneSource,
+        addressSource: before!.addressSource,
+      });
+      expect(row!.confirmedBy).toBe(user.id);
+    });
+  });
 });

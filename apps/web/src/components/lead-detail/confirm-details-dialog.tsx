@@ -41,12 +41,17 @@ export function ConfirmDetailsDialog(props: {
             e.preventDefault();
             if (!checked) return;
             const dialog = ref.current;
+            // Send only what the user changed; a hidden phone is never sent.
+            const nextName = name.trim();
+            const nextPhone = phone.trim() || null;
+            const nextAddress = address.trim() || null;
             m.mutate(
               {
                 leadId: props.leadId,
-                name,
-                phoneE164: phone.trim() || null,
-                addressText: address.trim() || null,
+                name: nextName !== props.name ? nextName : undefined,
+                phoneE164:
+                  props.phoneVisible && nextPhone !== props.phoneE164 ? nextPhone : undefined,
+                addressText: nextAddress !== props.addressText ? nextAddress : undefined,
                 confirmed: true,
               },
               {
@@ -66,10 +71,12 @@ export function ConfirmDetailsDialog(props: {
             <Label htmlFor="cd-name">{t('name')}</Label>
             <Input id="cd-name" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="cd-phone">{t('phone')}</Label>
-            <Input id="cd-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </div>
+          {props.phoneVisible ? (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="cd-phone">{t('phone')}</Label>
+              <Input id="cd-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1">
             <Label htmlFor="cd-address">{t('address')}</Label>
             <Input id="cd-address" value={address} onChange={(e) => setAddress(e.target.value)} />

@@ -98,12 +98,13 @@ export const leadDetailRouter = router({
     .input(
       z.object({
         leadId,
-        name: z.string().trim().min(1).max(200),
+        name: z.string().trim().min(1).max(200).optional(),
         phoneE164: z
           .string()
           .regex(/^\+[1-9]\d{6,14}$/)
-          .nullable(),
-        addressText: z.string().trim().max(500).nullable(),
+          .nullable()
+          .optional(),
+        addressText: z.string().trim().max(500).nullable().optional(),
         confirmed: z.literal(true),
       }),
     )
@@ -113,7 +114,7 @@ export const leadDetailRouter = router({
         leadId: input.leadId,
         name: input.name,
         phoneE164: input.phoneE164,
-        addressText: input.addressText || null,
+        addressText: input.addressText === undefined ? undefined : input.addressText || null,
         userId: ctx.session.userId,
       });
     }),
