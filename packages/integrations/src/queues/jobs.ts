@@ -59,6 +59,11 @@ export interface JobNames {
   system: 'heartbeat';
 }
 
+/** UTC minute stamp, YYYYMMDDHHmm. */
+export function minuteStamp(d: Date): string {
+  return d.toISOString().slice(0, 16).replace(/[-T:]/g, '');
+}
+
 export const jobIds = {
   dedupe: (campaignId: string, placeId: string) => `dedupe.${campaignId}.${placeId}`,
   enrich: (leadId: string) => `enrich.${leadId}`,
@@ -66,4 +71,10 @@ export const jobIds = {
   classify: (messageId: string) => `classify.${messageId}`,
   followUp: (leadId: string, n: 1 | 2) => `draft.followup.${leadId}.${n}`,
   notify: (messageId: string) => `notify.${messageId}`,
+  /**
+   * A person's "draft a first touch" request. The minute stamp lets a later request through
+   * (after a rejection, an invalid LLM answer or a fixed block) while a double click in the
+   * same minute still dedupes; the draft worker refuses a second open first-touch draft.
+   */
+  firstDraft: (leadId: string, at: Date) => `draft.first.${leadId}.${minuteStamp(at)}`,
 };

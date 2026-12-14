@@ -13,6 +13,7 @@ import {
   setNextAction,
 } from '@leadgen/db/repo/replies';
 import { applyStageEvent } from '@leadgen/db/repo/stages';
+import { jobIds } from '@leadgen/integrations';
 import { loadPrompt, renderPrompt } from '@leadgen/prompts';
 import { classifyReplyV1Schema } from '@leadgen/prompts/schemas';
 import type { Processor, WorkerDeps } from '../deps';
@@ -22,6 +23,21 @@ const POSITIVE_INTENTS = new Set(['interested', 'meeting_request']);
 /** A reply's "later" date means 10:00 local time on that day. */
 const NOT_NOW_LOCAL_MINUTES = 10 * 60;
 const FALLBACK_TZ: Record<string, string> = { IN: 'Asia/Kolkata' };
+
+/**
+ * The classification attempt in this job's id, appended to the score and draft job ids: '' for
+ * the first classification (`classify.<messageId>`), `.r<ms>` for an Inbox reclassify
+ * (`classify.<messageId>.r<ms>`), `.j<id>` for any other id. A retry of the same job keeps its
+ * id, so its follow-up jobs still dedupe; a reclassify gets fresh ones, so it rescores the lead
+ * and can suggest a new reply (final review I2).
+ */
+export function classifyAttemptSuffix(jobId: string | undefined, messageId: string): string {
+  if (!jobId) return '';
+  const first = jobIds.classify(messageId);
+  if (jobId === first) return '';
+  if (jobId.startsWith(`${first}.`)) return jobId.slice(first.length);
+  return `.j${jobId}`;
+}
 
 /**
  * Classifies one inbound reply (the reply text is untrusted data, fenced by renderPrompt),
@@ -38,6 +54,7 @@ export function createClassifyReplyProcessor(deps: WorkerDeps): Processor<'class
       return;
     }
     const messageId = reply.messageId;
+    const attempt = classifyAttemptSuffix(job.id, messageId);
     let c: ClassifyReplyOutput;
     if (reply.classified && reply.classification) {
       // A retry after a failed enqueue: the state writes are done; only the follow-up jobs remain.
@@ -134,7 +151,7 @@ export function createClassifyReplyProcessor(deps: WorkerDeps): Processor<'class
       'score',
       'lead',
       { leadId: reply.leadId, trigger: 'reply', messageId },
-      { jobId: `score.reply.${messageId}` },
+      { jobId: `score.reply.${messageId}${attempt}` },
     );
 
     if (c.suggested_reply && !NO_DRAFT_INTENTS.has(c.intent)) {
@@ -159,7 +176,7 @@ export function createClassifyReplyProcessor(deps: WorkerDeps): Processor<'class
           inReplyToMessageId: messageId,
           suggested: { subject: c.suggested_reply.subject, body },
         },
-        { jobId: `draft.reply.${messageId}` },
+        { jobId: `draft.reply.${messageId}${attempt}` },
       );
     }
   };

@@ -111,12 +111,13 @@ export async function createTestWorkerDeps(
   return deps;
 }
 
-/** Runs a processor on a plain job object, as BullMQ would. */
+/** Runs a processor on a plain job object, as BullMQ would (`id` is the BullMQ job id). */
 export async function runJob<Q extends QueueName>(
   p: Processor<Q>,
   name: JobNames[Q],
   data: JobPayloads[Q],
   attemptsMade = 0,
+  id?: string,
 ): Promise<void> {
-  await p({ name, data, attemptsMade });
+  await p({ ...(id !== undefined ? { id } : {}), name, data, attemptsMade });
 }
