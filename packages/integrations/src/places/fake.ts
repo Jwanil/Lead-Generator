@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- fake keeps the PlacesClient signatures (ctx and request args are ignored) */
 import type { LatLng } from '@leadgen/core/geo';
+import type { BudgetGuard } from '@leadgen/core/usage';
 import detailsJson from './fixtures/details.json' with { type: 'json' };
 import reviewsJson from './fixtures/reviews.json' with { type: 'json' };
 import textSearchJson from './fixtures/text-search.json' with { type: 'json' };
@@ -34,14 +35,21 @@ const FAKE_CITIES: Record<string, ResolvedLocation> = {
 
 export class FakePlacesClient implements PlacesClient {
   private readonly f: FakePlacesFixtures;
-  constructor(o: { fixtures?: FakePlacesFixtures } = {}) {
+  private readonly usage?: BudgetGuard;
+  constructor(o: { fixtures?: FakePlacesFixtures; usage?: BudgetGuard } = {}) {
     this.f = o.fixtures ?? DEFAULT_FAKE_PLACES_FIXTURES;
+    this.usage = o.usage;
+  }
+  /** Same budget gate as GooglePlacesClient, so budget stops work with fakes. Records nothing: fakes cost nothing. */
+  private async guard(endpoint: 'searchText' | 'searchNearby' | 'details' | 'reviews') {
+    await this.usage?.assertWithinBudget('google_places', endpoint, 1);
   }
   async textSearch(r: {
     textQuery: string;
     regionCode: string;
     pageToken?: string;
   }): Promise<PlaceIdPage> {
+    await this.guard('searchText');
     const ids = this.f.textSearch[r.textQuery.trim().toLowerCase()] ?? [];
     return { placeIds: r.pageToken ? [] : [...ids], nextPageToken: null };
   }
@@ -49,12 +57,15 @@ export class FakePlacesClient implements PlacesClient {
     _r: { center: LatLng; radiusM: number; includedTypes: string[]; regionCode: string },
     _ctx?: CallCtx,
   ): Promise<string[]> {
+    await this.guard('searchNearby');
     return [...this.f.nearby];
   }
   async details(placeId: string, _ctx?: CallCtx): Promise<PlaceDetails | null> {
+    await this.guard('details');
     return this.f.details[placeId] ?? null;
   }
   async reviews(placeId: string, _ctx?: CallCtx): Promise<PlaceReviewSnippet[]> {
+    await this.guard('reviews');
     return [...(this.f.reviews[placeId] ?? [])];
   }
   async resolveLocation(
@@ -62,6 +73,7 @@ export class FakePlacesClient implements PlacesClient {
     _regionCode?: string,
     _ctx?: CallCtx,
   ): Promise<ResolvedLocation | null> {
+    await this.guard('searchText');
     return FAKE_CITIES[query.trim().toLowerCase()] ?? null;
   }
 }

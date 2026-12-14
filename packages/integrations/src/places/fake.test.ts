@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BudgetExceededError, type BudgetGuard } from '@leadgen/core/usage';
 import { FakePlacesClient } from './fake';
 
 describe('FakePlacesClient', () => {
@@ -59,5 +60,43 @@ describe('FakePlacesClient', () => {
         regionCode: 'US',
       }),
     ).toEqual(['N']);
+  });
+});
+
+describe('FakePlacesClient budget guard', () => {
+  const calls: string[] = [];
+  const zero: BudgetGuard = {
+    async assertWithinBudget(provider, endpoint) {
+      calls.push(`${provider}:${endpoint}`);
+      throw new BudgetExceededError(provider, endpoint, 'day');
+    },
+  };
+  const client = new FakePlacesClient({ usage: zero });
+
+  it('throws BudgetExceededError from every method when the daily budget is 0', async () => {
+    const q = { textQuery: 'plumbers in austin, tx', regionCode: 'US' };
+    await expect(client.textSearch(q)).rejects.toBeInstanceOf(BudgetExceededError);
+    await expect(
+      client.nearbySearch({
+        center: { lat: 0, lng: 0 },
+        radiusM: 1,
+        includedTypes: [],
+        regionCode: 'US',
+      }),
+    ).rejects.toBeInstanceOf(BudgetExceededError);
+    await expect(client.details('FAKE_US_001')).rejects.toBeInstanceOf(BudgetExceededError);
+    await expect(client.reviews('FAKE_US_001')).rejects.toBeInstanceOf(BudgetExceededError);
+    expect(calls).toEqual([
+      'google_places:searchText',
+      'google_places:searchNearby',
+      'google_places:details',
+      'google_places:reviews',
+    ]);
+  });
+
+  it('changes nothing when usage is absent', async () => {
+    const plain = new FakePlacesClient();
+    const page = await plain.textSearch({ textQuery: 'plumbers in austin, tx', regionCode: 'US' });
+    expect(page.placeIds).toHaveLength(8);
   });
 });
