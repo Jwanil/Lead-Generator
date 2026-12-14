@@ -1,6 +1,8 @@
 # Local-only stack. Every published port binds 127.0.0.1 (override the host side with
 # POSTGRES_PORT / REDIS_PORT / WEB_PORT if one is taken). Secrets come from .env.local,
-# never from the image.
+# never from the image. POSTGRES_PASSWORD and REDIS_PASSWORD are generated into .env.local and
+# exported by `pnpm start` / `pnpm dev:deps` / `pnpm stop` (scripts/lib.sh); compose refuses to
+# run without them.
 #
 # `docker compose up -d` starts only postgres and redis (what `pnpm dev` needs). migrate, web
 # and worker are in the `app` profile, which `pnpm start` (scripts/start.sh) enables.
@@ -15,8 +17,8 @@ x-app: &app
       required: false
   environment: &app-env # Service hostnames win over any 127.0.0.1 values in .env.local.
     NODE_ENV: production
-    DATABASE_URL: postgres://leadgen:leadgen@postgres:5432/leadgen
-    REDIS_URL: redis://redis:6379
+    DATABASE_URL: postgres://leadgen:${POSTGRES_PASSWORD}@postgres:5432/leadgen
+    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
     DATA_DIR: /app/data
     TURBO_TELEMETRY_DISABLED: '1'
     AUTH_TRUST_HOST: 'true'
@@ -32,7 +34,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: leadgen
-      POSTGRES_PASSWORD: leadgen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run pnpm start or pnpm dev:deps to generate it}
       POSTGRES_DB: leadgen
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
@@ -49,13 +51,23 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ['redis-server', '--appendonly', 'yes']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run pnpm start or pnpm dev:deps to generate it}
+    # requirepass goes into a config file inside the container, not onto redis-server's command
+    # line, so the password never shows up in `ps`. The image's entrypoint then drops to the
+    # redis user, as it does for a plain `redis-server` command.
+    command:
+      [
+        'sh',
+        '-c',
+        'umask 077; printf "requirepass %s\n" "$$REDIS_PASSWORD" > /tmp/redis.conf; chown redis:redis /tmp/redis.conf; exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes',
+      ]
     ports:
       - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
       interval: 5s
       timeout: 5s
       retries: 10

@@ -1,0 +1,61 @@
+{
+  "title": "Analytics",
+  "loading": "Loading analytics",
+  "error": "Analytics could not be loaded. Try again in a moment.",
+  "learningLink": "Open the learning loop",
+  "market": {
+    "label": "Market",
+    "ALL": "All markets",
+    "IN": "India",
+    "US": "US"
+  },
+  "yield": {
+    "title": "Campaign yield",
+    "campaign": "Campaign",
+    "country": "Country",
+    "leads": "Leads",
+    "gradeA": "Grade A",
+    "gradeB": "Grade B",
+    "contacted": "Contacted",
+    "replied": "Replied",
+    "meetings": "Meetings",
+    "won": "Won",
+    "spend": "API spend",
+    "empty": "No campaigns yet."
+  },
+  "needs": {
+    "title": "Service needs found",
+    "service": "Service",
+    "leads": "Leads",
+    "empty": "No needs detected yet."
+  },
+  "service": {
+    "website": "New website",
+    "website_redesign": "Website redesign",
+    "automation": "Automation",
+    "agentic_workflow": "Agentic workflow",
+    "ai_assistant": "AI assistant",
+    "custom_software": "Custom software",
+    "ecommerce": "E-commerce",
+    "booking": "Online booking",
+    "seo_local": "Local SEO"
+  },
+  "comparison": {
+    "title": "India vs US, last 90 days",
+    "metric": "Metric",
+    "IN": "India",
+    "US": "US",
+    "discovered": "Discovered",
+    "contacted": "Contacted",
+    "replyRate": "Reply rate",
+    "positiveReplyRate": "Positive reply rate",
+    "meetings": "Meetings",
+    "won": "Won",
+    "costPerLead": "Cost per lead",
+    "costPerMeeting": "Cost per meeting",
+    "none": "n/a"
+  },
+  "chart": {
+    "tableCaption": "Data table for the chart above"
+  }
+}

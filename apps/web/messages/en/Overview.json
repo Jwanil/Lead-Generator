@@ -1,0 +1,69 @@
+{
+  "title": "Overview",
+  "emptyTitle": "No leads yet",
+  "emptyBody": "No leads yet. Once discovery runs, new leads and campaign activity will show up here.",
+  "loading": "Loading the overview",
+  "error": "The overview could not be loaded. Try again in a moment.",
+  "market": {
+    "label": "Market",
+    "ALL": "All markets",
+    "IN": "India",
+    "US": "US"
+  },
+  "period": "Last 30 days",
+  "kpi": {
+    "discovered": "Discovered",
+    "qualified": "Qualified",
+    "contacted": "Contacted",
+    "replied": "Replied",
+    "positiveReplied": "Positive replies",
+    "replyRate": "Reply rate",
+    "positiveReplyRate": "Positive reply rate",
+    "meetings": "Meetings",
+    "won": "Won",
+    "apiSpend": "API spend",
+    "costPerLead": "Cost per lead",
+    "costPerMeeting": "Cost per meeting",
+    "repliesToday": "Replies today",
+    "none": "n/a"
+  },
+  "funnel": {
+    "title": "Pipeline",
+    "stage": "Stage",
+    "leads": "Leads"
+  },
+  "grades": {
+    "title": "Grade distribution",
+    "grade": "Grade",
+    "leads": "Leads"
+  },
+  "campaigns": {
+    "title": "Leads by campaign",
+    "name": "Campaign",
+    "country": "Country",
+    "leads": "Leads",
+    "empty": "No campaigns yet."
+  },
+  "spend": {
+    "title": "API spend vs budget",
+    "key": "Budget",
+    "used": "Used this month",
+    "of": "{used} of {limit}",
+    "unlimited": "{used} (no limit)",
+    "units": "{count} calls",
+    "usd": "{amount}"
+  },
+  "deliverability": {
+    "title": "Deliverability, last 7 days",
+    "mailbox": "Mailbox",
+    "sends": "Sends",
+    "bounceRate": "Hard bounce rate",
+    "complaintRate": "Complaint rate",
+    "warning": "Above the safe limit",
+    "ok": "Within limits",
+    "none": "No sends yet"
+  },
+  "chart": {
+    "tableCaption": "Data table for the chart above"
+  }
+}

@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { DRAFT_COUNTRY_POLICIES, findUserByEmail, seedReference } from './reference';
-import { campaign, company, countryPolicy, lead, user } from './schema';
+import { DEFAULT_API_BUDGETS } from '@leadgen/core/usage';
+import {
+  DRAFT_COUNTRY_POLICIES,
+  findUserByEmail,
+  referenceMailboxes,
+  seedReference,
+} from './reference';
+import { appSetting, campaign, company, countryPolicy, lead, mailbox, user } from './schema';
 import { createTestDb, resetAndMigrate } from './test-helpers';
 
 const { db, pool } = createTestDb();
@@ -75,6 +81,52 @@ describe('seedReference', () => {
     const byCountry = Object.fromEntries(DRAFT_COUNTRY_POLICIES.map((p) => [p.country, p]));
     expect(byCountry.IN).toMatchObject({ tier: 'primary', emailAllowed: false });
     expect(byCountry.US).toMatchObject({ tier: 'primary', emailAllowed: false });
+  });
+});
+
+describe('reference mailboxes and settings', () => {
+  it('inserts mailboxes in and us (defaults), the kill switch off and the API budgets', async () => {
+    const boxes = await db.select().from(mailbox).orderBy(mailbox.id);
+    expect(boxes.map((b) => [b.id, b.country, b.fromAddress, b.unsubscribeAddress])).toEqual([
+      ['in', 'IN', 'outreach-in@example.com', 'unsubscribe-in@example.com'],
+      ['us', 'US', 'outreach-us@example.com', 'unsubscribe-us@example.com'],
+    ]);
+    expect(boxes.every((b) => b.provider === 'fake' && b.dailyNewContactCap === 30)).toBe(true);
+    const settings = Object.fromEntries(
+      (await db.select().from(appSetting)).map((r) => [r.key, r.value]),
+    );
+    expect(settings).toEqual({ kill_switch: { engaged: false }, api_budgets: DEFAULT_API_BUDGETS });
+  });
+
+  it('never changes an existing mailbox or setting', async () => {
+    await db
+      .update(mailbox)
+      .set({ paused: true, dailyNewContactCap: 5 })
+      .where(eq(mailbox.id, 'in'));
+    await db
+      .update(appSetting)
+      .set({ value: { engaged: true } })
+      .where(eq(appSetting.key, 'kill_switch'));
+    await seedReference(db, { MAILBOX_IN_FROM: 'changed@example.com', MAILER: 'gmail' });
+    const [box] = await db.select().from(mailbox).where(eq(mailbox.id, 'in'));
+    expect(box).toMatchObject({
+      paused: true,
+      dailyNewContactCap: 5,
+      fromAddress: 'outreach-in@example.com',
+    });
+    const [ks] = await db.select().from(appSetting).where(eq(appSetting.key, 'kill_switch'));
+    expect(ks?.value).toEqual({ engaged: true });
+  });
+
+  it('takes addresses and provider from env, treating empty values as unset', () => {
+    const [inBox, usBox] = referenceMailboxes({
+      MAILER: 'zoho',
+      MAILBOX_IN_FROM: 'hello@in.mail.example',
+      MAILBOX_US_UNSUBSCRIBE: '',
+    });
+    expect(inBox).toMatchObject({ provider: 'zoho', fromAddress: 'hello@in.mail.example' });
+    expect(usBox).toMatchObject({ unsubscribeAddress: 'unsubscribe-us@example.com' });
+    expect(() => referenceMailboxes({ MAILER: 'ses' })).toThrow(/MAILER/);
   });
 });
 

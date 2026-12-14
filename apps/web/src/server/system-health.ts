@@ -18,6 +18,16 @@ export interface ApiUsageRow {
   costUsd: number;
 }
 
+export interface MailboxHealth {
+  id: string;
+  country: string;
+  provider: string;
+  paused: boolean;
+  pausedReason: string | null;
+  /** ISO time of the last inbound poll; null when it has never polled. */
+  lastPolledAt: string | null;
+}
+
 export interface SystemHealthDeps {
   /** Per-queue BullMQ job counts. */
   getQueueCounts: (name: QueueName) => Promise<QueueCounts>;
@@ -26,6 +36,17 @@ export interface SystemHealthDeps {
   redis: { get: (key: string) => Promise<string | null> };
   /** Returns file text, or null when the file does not exist. */
   readFile: (path: string) => Promise<string | null>;
+  /** Every mailbox row (provider, paused state, last poll). Optional: without it the card is empty. */
+  getMailboxes?: () => Promise<
+    {
+      id: string;
+      country: string;
+      provider: string;
+      paused: boolean;
+      pausedReason: string | null;
+      lastPolledAt: Date | null;
+    }[]
+  >;
   now: () => Date;
   dataDir: string;
   logger: { warn: (obj: object, msg: string) => void };
@@ -55,7 +76,12 @@ export interface SystemHealth {
   apiUsage: ApiUsageRow[];
   /** True when API usage could not be read from Postgres. */
   apiUsageError: boolean;
-  mailbox: { configured: false };
+  mailbox: {
+    configured: boolean;
+    mailboxes: MailboxHealth[];
+    /** True when mailboxes could not be read from Postgres. */
+    error: boolean;
+  };
   backup: BackupStatus;
   heartbeat: HeartbeatStatus;
 }
@@ -169,8 +195,32 @@ export async function getSystemHealth(deps: SystemHealthDeps): Promise<SystemHea
     }
   };
 
-  const [usage, heartbeat, backup] = await Promise.all([
+  const readMailboxes = async (): Promise<SystemHealth['mailbox']> => {
+    if (!deps.getMailboxes) return { configured: false, mailboxes: [], error: false };
+    try {
+      const rows = await withTimeout(
+        deps.getMailboxes(),
+        deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        'mailbox query',
+      );
+      const mailboxes = rows.map((m) => ({
+        id: m.id,
+        country: m.country,
+        provider: m.provider,
+        paused: m.paused,
+        pausedReason: m.pausedReason,
+        lastPolledAt: m.lastPolledAt ? m.lastPolledAt.toISOString() : null,
+      }));
+      return { configured: mailboxes.length > 0, mailboxes, error: false };
+    } catch (err) {
+      deps.logger.warn({ err }, 'could not read mailboxes');
+      return { configured: false, mailboxes: [], error: true };
+    }
+  };
+
+  const [usage, mailbox, heartbeat, backup] = await Promise.all([
     readApiUsage(),
+    readMailboxes(),
     readHeartbeat(deps, now),
     readBackup(deps, now),
   ]);
@@ -181,7 +231,7 @@ export async function getSystemHealth(deps: SystemHealthDeps): Promise<SystemHea
     queuesError,
     apiUsage: usage.rows,
     apiUsageError: usage.error,
-    mailbox: { configured: false },
+    mailbox,
     backup,
     heartbeat,
   };

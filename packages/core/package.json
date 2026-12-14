@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./*": "./src/*/index.ts"
   },
   "scripts": {
     "lint": "eslint .",
@@ -12,6 +13,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "libphonenumber-js": "1.13.18"
+    "h3-js": "4.5.0",
+    "libphonenumber-js": "1.13.18",
+    "zod": "4.6.7"
   }
 }

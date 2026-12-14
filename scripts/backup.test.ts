@@ -1,6 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -20,7 +22,12 @@ const restoreSh = join(here, 'restore.sh');
 const migrations = join(here, '..', 'packages', 'db', 'migrations');
 
 // A dedicated database so this never races the packages/db tests that reset leadgen_test.
-const DB_NAME = 'leadgen_backup_test';
+// TEST_DB_SUFFIX (e.g. `_w3`) keeps parallel worktrees sharing one Postgres apart.
+const SUFFIX = process.env.TEST_DB_SUFFIX ?? '';
+if (!/^(_[a-z0-9]+)?$/.test(SUFFIX)) {
+  throw new Error(`TEST_DB_SUFFIX must be empty or _<lower-case letters and digits>: "${SUFFIX}"`);
+}
+const DB_NAME = `leadgen_backup_test${SUFFIX}`;
 const base =
   process.env.DATABASE_URL_TEST ?? 'postgres://leadgen:leadgen@127.0.0.1:5432/leadgen_test';
 const adminUrl = base.replace(/\/[^/?]+(\?|$)/, '/postgres$1');
@@ -66,7 +73,7 @@ const suppressionIds = () =>
 
 beforeAll(() => {
   // Safety guard: only ever touch the dedicated backup test database.
-  expect(DB_NAME.endsWith('_backup_test')).toBe(true);
+  expect(DB_NAME).toMatch(/_backup_test(_[a-z0-9]+)?$/);
   root = mkdtempSync(join(tmpdir(), 'leadgen-backup-'));
   dataDir = join(root, 'data');
   dir = join(root, 'external');
@@ -249,5 +256,71 @@ describe('backup.sh / restore.sh', () => {
     expect(existsSync(staleTmp)).toBe(false);
     expect(existsSync(staleMeta)).toBe(false);
     expect(existsSync(liveTmp)).toBe(true);
+  });
+});
+
+describe('backup.sh / restore.sh keep the database password out of argv', () => {
+  const URL_WITH_SECRET = 'postgres://leadgen:s3cr%40t@127.0.0.1:5432/x';
+  let shimRoot: string;
+  let log: string;
+
+  beforeAll(() => {
+    shimRoot = mkdtempSync(join(tmpdir(), 'leadgen-pgshim-'));
+    const bin = join(shimRoot, 'bin');
+    mkdirSync(bin);
+    log = join(shimRoot, 'calls.log');
+    // Each shim records its argv and PGPASSWORD. pg_dump prints a fake dump; pg_restore drains
+    // stdin; psql prints nothing (so restore.sh sees no suppression table to save).
+    const shim = (name: string, body: string) => {
+      const file = join(bin, name);
+      writeFileSync(
+        file,
+        `#!/usr/bin/env bash\nprintf '%s argv=%s PGPASSWORD=%s\\n' "${name}" "$*" "\${PGPASSWORD-}" >>"${log}"\n${body}\n`,
+      );
+      chmodSync(file, 0o755);
+    };
+    shim('pg_dump', "printf 'fake dump'");
+    shim('pg_restore', 'cat >/dev/null');
+    shim('psql', 'cat >/dev/null 2>&1 || true');
+  });
+
+  afterAll(() => {
+    if (shimRoot) rmSync(shimRoot, { recursive: true, force: true });
+  });
+
+  const shimmed = (script: string, args: string[], data: string) =>
+    spawnSync('bash', [script, ...args], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${join(shimRoot, 'bin')}:${process.env.PATH ?? ''}`,
+        DATABASE_URL: URL_WITH_SECRET,
+        DATA_DIR: data,
+        BACKUP_DIR: join(data, 'backups'),
+        BACKUP_PASSPHRASE: PASS,
+        PGPASSWORD: undefined,
+      },
+    });
+
+  it('passes the decoded password only through PGPASSWORD', () => {
+    const data = join(shimRoot, 'data');
+    const b = shimmed(backupSh, [], data);
+    expect(b.status, b.stderr).toBe(0);
+    const [file] = readdirSync(join(data, 'backups')).filter((f) => f.endsWith('.dump.enc'));
+    const r = shimmed(restoreSh, [join(data, 'backups', file!), '--yes'], data);
+    expect(r.status, r.stderr).toBe(0);
+    // The displayed target has no credentials either.
+    expect(r.stdout).toContain('into postgres://127.0.0.1:5432/x');
+
+    const calls = readFileSync(log, 'utf8').trim().split('\n');
+    expect(calls.map((c) => c.split(' ')[0])).toEqual(
+      expect.arrayContaining(['pg_dump', 'psql', 'pg_restore']),
+    );
+    for (const call of calls) {
+      const argv = call.slice(0, call.indexOf(' PGPASSWORD='));
+      expect(argv).not.toContain('s3cr');
+      expect(argv).toContain('postgres://leadgen@127.0.0.1:5432/x');
+      expect(call.endsWith(' PGPASSWORD=s3cr@t')).toBe(true);
+    }
   });
 });

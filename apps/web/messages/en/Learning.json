@@ -1,0 +1,76 @@
+{
+  "title": "Learning loop",
+  "back": "Back to analytics",
+  "model": {
+    "title": "Conversion model",
+    "notEnough": "Not enough closed leads yet: {closed} of {needed}",
+    "active": "Active model version {version}",
+    "metrics": "Model metrics",
+    "noMetrics": "No metrics recorded.",
+    "rules": "The rules-based score stays in use alongside the model.",
+    "metricLabels": {
+      "auc": "AUC",
+      "rulesAuc": "Rules AUC",
+      "brier": "Brier score",
+      "rulesBrier": "Rules Brier score",
+      "nTrain": "Training rows",
+      "nHoldout": "Holdout rows"
+    }
+  },
+  "experiments": {
+    "title": "Prompt experiments",
+    "description": "Reply rate within 14 days of the first email, with a 95% interval. A winner needs at least 100 sends per arm and intervals that do not overlap.",
+    "empty": "No experiments yet.",
+    "key": "Experiment",
+    "arm": "Arm",
+    "sends": "Sends",
+    "replyRate": "Reply rate (95% interval)",
+    "positive": "Positive replies",
+    "status": "Status",
+    "statuses": {
+      "collecting": "Collecting data",
+      "no_difference": "No clear difference",
+      "winner": "Winner: {winner}"
+    },
+    "running": "Running",
+    "stopped": "Stopped",
+    "stop": "Stop experiment",
+    "stopping": "Stopping",
+    "adminOnly": "Only an admin can start or stop an experiment.",
+    "start": {
+      "title": "Start an experiment",
+      "key": "Experiment key",
+      "keyHint": "Lowercase letters, digits and hyphens, for example draft-2027q1.",
+      "arms": "Prompt versions (comma separated)",
+      "armsHint": "For example draft.v1, draft.v2.",
+      "submit": "Start experiment",
+      "starting": "Starting",
+      "error": "Could not start the experiment: {message}"
+    },
+    "stopError": "Could not stop the experiment: {message}"
+  },
+  "rejections": {
+    "title": "Weekly rejection reasons",
+    "period": "Week starting {date}",
+    "empty": "No weekly rejection summary has been written yet.",
+    "none": "No drafts were rejected that week.",
+    "chartTitle": "Rejected drafts by reason",
+    "tableCaption": "Rejected drafts by reason",
+    "reason": "Reason",
+    "count": "Drafts",
+    "total": "{total} drafts rejected",
+    "examples": "Example notes",
+    "byVersion": "By prompt version",
+    "reasons": {
+      "inaccurate_claim": "Inaccurate claim",
+      "wrong_offer": "Wrong offer",
+      "tone": "Tone",
+      "too_long": "Too long",
+      "not_a_fit": "Not a fit",
+      "compliance": "Compliance",
+      "other": "Other"
+    }
+  },
+  "loading": "Loading",
+  "error": "The learning data could not be loaded."
+}

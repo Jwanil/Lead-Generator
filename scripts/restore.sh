@@ -25,6 +25,8 @@ done
 [ -f "$file" ] || die "backup file not found: $file"
 [ -n "${DATABASE_URL:-}" ] || die "DATABASE_URL is not set"
 [ -n "${BACKUP_PASSPHRASE:-}" ] || die "BACKUP_PASSPHRASE is not set"
+# The password goes to psql and pg_restore through PGPASSWORD, never on their command lines.
+pg_split_url "$DATABASE_URL"
 
 # Show the target without credentials.
 target="$(printf '%s' "$DATABASE_URL" | sed -E 's#(://)[^@/]*@#\1#')"
@@ -39,7 +41,7 @@ if [ "$yes" -ne 1 ]; then
   exit 1
 fi
 
-psql_q() { psql -X -q -v ON_ERROR_STOP=1 -d "$DATABASE_URL" "$@"; }
+psql_q() { psql -X -q -v ON_ERROR_STOP=1 -d "$PG_URL_NOPASS" "$@"; }
 COLUMNS_SQL="id, email, domain, reason, created_at"
 
 # 1. Save the current suppression rows (if the table exists yet).
@@ -56,7 +58,7 @@ fi
 # 2. Restore in a single transaction.
 echo "restoring $file into $target"
 openssl enc -d -aes-256-cbc -md sha256 -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in "$file" |
-  pg_restore --clean --if-exists --no-owner --single-transaction --exit-on-error --dbname "$DATABASE_URL"
+  pg_restore --clean --if-exists --no-owner --single-transaction --exit-on-error --dbname "$PG_URL_NOPASS"
 
 # 3. Re-insert saved suppression rows the backup does not have (matched on id). Inserts are
 # allowed by the append-only trigger.

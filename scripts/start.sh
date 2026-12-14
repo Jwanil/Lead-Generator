@@ -29,6 +29,11 @@ if ! env_local_get ADMIN_PASSWORD_HASH | grep -Eq '^\$2[aby]\$[0-9]{2}\$[./A-Za-
   die "ADMIN_PASSWORD_HASH in .env.local is not a bcrypt hash (\$2a\$/\$2b\$/\$2y\$, 60 characters). Generate one with 'pnpm --filter @leadgen/web hash-password' and paste it single-quoted."
 fi
 
+# Postgres and Redis passwords: generated into .env.local on the first run (the URLs that
+# still hold the Phase 0 defaults are rewritten to use them), then handed to compose.
+ensure_generated_secrets
+export_compose_secrets
+
 # ./data (or DATA_DIR from .env.local) is mounted at /app/data in the web and worker
 # containers, so the host scripts (backups) and the containers see the same files.
 HOST_DATA_DIR="$(resolve_data_dir)"
@@ -42,6 +47,10 @@ mkdir -p "$HOST_DATA_DIR/logs" "$HOST_DATA_DIR/screenshots" "$HOST_DATA_DIR/expo
 export TZ
 
 echo "Data: $HOST_DATA_DIR  Time zone: $TZ"
+# Databases first: a volume created before the passwords were generated still has the old
+# Postgres password, so set it before migrate connects with the new one.
+docker compose up -d --wait postgres redis
+sync_postgres_password
 # The `app` profile adds migrate, web and worker to postgres and redis.
 docker compose --profile app up -d --build
 

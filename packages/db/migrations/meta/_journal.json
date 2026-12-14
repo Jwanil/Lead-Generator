@@ -15,6 +15,20 @@
       "when": 1797108092859,
       "tag": "0001_suppression_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797152293188,
+      "tag": "0002_phases_1_7",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797152296097,
+      "tag": "0003_phases_1_7_sql",
+      "breakpoints": true
     }
   ]
 }

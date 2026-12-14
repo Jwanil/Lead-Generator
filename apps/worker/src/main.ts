@@ -1,24 +1,43 @@
-import { Worker } from 'bullmq';
-import { createLogger, createRedisConnection, getQueue } from '@leadgen/integrations';
-import { createSystemProcessor } from './processors/system';
-import { JOB_RETENTION, scheduleHeartbeat } from './schedule';
+import { Queue } from 'bullmq';
+import {
+  QUEUE_NAMES,
+  createRedisConnection,
+  loadIntegrationEnv,
+  type QueueName,
+} from '@leadgen/integrations';
+import { createWorkerDeps } from './deps';
+import { buildRegistry, startWorkers } from './registry';
+import { scheduleHeartbeat, scheduleRepeatables } from './schedule';
 
-// DATABASE_URL is documented in .env.example but not used until a processor needs the DB.
+const deps = await createWorkerDeps(process.env);
+const { logger } = deps;
+const env = loadIntegrationEnv(process.env);
 const redisUrl = process.env.REDIS_URL ?? 'redis://127.0.0.1:6379';
-const logger = createLogger('worker');
 
-const connection = createRedisConnection(redisUrl);
+// Workers share one connection of their own (BullMQ duplicates it for blocking reads).
 const workerConnection = createRedisConnection(redisUrl);
-const queue = getQueue('system', connection);
-const worker = new Worker('system', createSystemProcessor({ redis: connection, logger }), {
-  connection: workerConnection,
-  ...JOB_RETENTION,
-});
-worker.on('failed', (job, err) => logger.error({ job: job?.name, err }, 'job failed'));
-worker.on('error', (err) => logger.error({ err }, 'worker error'));
+workerConnection.on('error', (err) => logger.error({ err }, 'worker redis error'));
 
-await scheduleHeartbeat(queue);
-logger.info({ redisUrl: redisUrl.replace(/\/\/[^@]*@/, '//') }, 'worker started');
+const workers = startWorkers(
+  deps,
+  buildRegistry({
+    llmProvider: env.LLM_PROVIDER,
+    llmBatchSize: env.LLM_BATCH_SIZE,
+    llmBatchIntervalMs: env.LLM_BATCH_INTERVAL_MS,
+  }),
+  workerConnection,
+);
+
+const queues = new Map<QueueName, Queue>(
+  QUEUE_NAMES.map((name) => [name, new Queue(name, { connection: deps.redis })]),
+);
+await scheduleHeartbeat(queues.get('system')!);
+const mailboxIds = [...deps.integrations.pollers.keys()];
+await scheduleRepeatables((name) => queues.get(name)!, mailboxIds);
+logger.info(
+  { redisUrl: redisUrl.replace(/\/\/[^@]*@/, '//'), queues: QUEUE_NAMES.length, mailboxIds },
+  'worker started',
+);
 
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {
@@ -26,9 +45,10 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   logger.info({ signal }, 'shutting down');
   try {
-    await worker.close();
-    await queue.close();
-    await Promise.all([connection.quit(), workerConnection.quit()]);
+    await Promise.all(workers.map((w) => w.close()));
+    await Promise.all([...queues.values()].map((q) => q.close()));
+    await workerConnection.quit();
+    await deps.close();
   } catch (err) {
     logger.error({ err }, 'error during shutdown');
     process.exitCode = 1;

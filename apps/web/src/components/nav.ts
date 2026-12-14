@@ -6,6 +6,7 @@ export const navItems = [
   { key: 'inbox', href: '/inbox' },
   { key: 'analytics', href: '/analytics' },
   { key: 'compliance', href: '/compliance' },
+  { key: 'settings', href: '/settings' },
   { key: 'system', href: '/system' },
 ] as const;
 

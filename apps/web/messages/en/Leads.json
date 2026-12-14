@@ -1,0 +1,79 @@
+{
+  "title": "Leads",
+  "total": "{count, plural, one {# lead} other {# leads}}",
+  "emptyTitle": "No leads match",
+  "emptyBody": "Change or clear the filters, or run a campaign to discover more leads.",
+  "none": "—",
+  "filters": {
+    "label": "Filters",
+    "search": "Search name or domain",
+    "country": "Country",
+    "grade": "Grade",
+    "stage": "Stage",
+    "service": "Service needed",
+    "city": "City",
+    "campaign": "Campaign",
+    "anyCity": "Any city",
+    "anyCampaign": "Any campaign",
+    "minConversion": "Min conversion",
+    "apply": "Apply",
+    "clear": "Clear filters"
+  },
+  "country": {
+    "IN": "India",
+    "US": "United States"
+  },
+  "service": {
+    "website": "New website",
+    "website_redesign": "Website redesign",
+    "automation": "Automation",
+    "agentic_workflow": "Agentic workflow",
+    "ai_assistant": "AI assistant",
+    "custom_software": "Custom software",
+    "ecommerce": "E-commerce",
+    "booking": "Online booking",
+    "seo_local": "Local SEO"
+  },
+  "columns": {
+    "select": "Select",
+    "selectAll": "Select all leads on this page",
+    "selectRow": "Select {name}",
+    "grade": "Grade",
+    "conversion": "Conversion",
+    "company": "Company",
+    "city": "City",
+    "stage": "Stage",
+    "needs": "Needs",
+    "reasons": "Why",
+    "campaign": "Campaign",
+    "lastContact": "Last contact",
+    "nextAction": "Next action"
+  },
+  "sortAsc": "Sorted ascending",
+  "sortDesc": "Sorted descending",
+  "bulk": {
+    "label": "Bulk actions",
+    "selected": "{count, plural, one {# lead selected} other {# leads selected}}",
+    "qualify": "Qualify",
+    "disqualify": "Disqualify",
+    "queueDrafts": "Queue drafts",
+    "reasonLabel": "Reason for disqualifying",
+    "reasonPlaceholder": "For example: chain business",
+    "confirmDisqualify": "Confirm disqualify",
+    "cancel": "Cancel",
+    "clearSelection": "Clear selection",
+    "working": "Working…",
+    "qualified": "{count, plural, one {# lead qualified} other {# leads qualified}}.",
+    "disqualified": "{count, plural, one {# lead disqualified} other {# leads disqualified}}.",
+    "queued": "{count, plural, one {# draft queued} other {# drafts queued}}.",
+    "skipped": "{count, plural, one {# skipped} other {# skipped}}.",
+    "error": "That did not work. Try again."
+  },
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {pages}",
+    "pageSize": "Rows per page"
+  }
+}

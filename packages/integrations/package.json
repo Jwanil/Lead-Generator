@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./*": "./src/*/index.ts"
   },
   "scripts": {
     "lint": "eslint .",
@@ -12,12 +13,32 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.20.0",
+    "@leadgen/core": "workspace:*",
+    "@leadgen/prompts": "workspace:*",
+    "archiver": "8.0.0",
+    "archiver-zip-encrypted": "2.0.0",
     "bullmq": "6.7.14",
+    "cheerio": "1.2.0",
+    "chrome-launcher": "1.2.3",
+    "exceljs": "4.4.0",
+    "franc": "6.2.0",
+    "imapflow": "2.12.2",
     "ioredis": "6.1.1",
+    "lighthouse": "13.8.0",
+    "mailparser": "3.15.4",
+    "nodemailer": "10.6.6",
+    "papaparse": "5.7.1",
     "pino": "10.4.0",
-    "pino-pretty": "13.2.0"
+    "pino-pretty": "13.2.0",
+    "playwright": "1.66.0",
+    "robots-parser": "3.1.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/archiver": "8.0.0",
+    "@types/nodemailer": "8.0.2",
+    "@types/papaparse": "5.5.2",
     "msw": "3.0.10"
   }
 }

@@ -1,0 +1,38 @@
+{
+  "input": {
+    "country": "US",
+    "companyName": "FAKE Glow Salon",
+    "category": "Salon",
+    "placeTypes": ["hair_care"],
+    "cityTier": 2,
+    "needs": [
+      {
+        "service": "booking",
+        "evidence": "No online booking",
+        "confidence": 0.7,
+        "source": "rule"
+      }
+    ],
+    "sizeBand": "small",
+    "locationsCount": 6,
+    "reachability": "phone_only",
+    "digitalMaturity": 4,
+    "flags": {
+      "franchiseOfChain": true,
+      "competitorAgency": false
+    },
+    "hasReply": false,
+    "engagementEvents": [],
+    "sequenceExhausted": true
+  },
+  "expected": {
+    "fit": 20,
+    "conversion": 1,
+    "grade": "F",
+    "reasons": [
+      "Part of a larger chain, decisions are made elsewhere",
+      "No online booking",
+      "No reply after 2 follow-ups"
+    ]
+  }
+}

@@ -44,6 +44,36 @@ DPDP Act 2023 and DPDP Rules 2025. Our current understanding: the Rules were not
 
 UK GDPR + PECR, EU GDPR + ePrivacy, Canada CASL, Australia, Singapore, UAE. See `lia-uk-eu.md`. Counsel to advise before any such row is enabled.
 
+## Phases 1–7 items
+
+Questions added when the send path was built (Phases 1–7). The footer texts below are what the code appends to every email today (`renderFooter` in `packages/core/src/compliance/footers.ts`); they change only after counsel answers.
+
+1. **30-day refresh of places-sourced working fields.** `company.name`, `phone_e164` and `address_text` with source `places` are working copies refreshed from Places within 30 days and never exported; rating, review count, reviews and opening hours live only in a short-TTL cache (default one hour). Is a 30-day refresh cycle for those three fields within the Maps Platform terms, or must they be shorter-lived?
+2. **Stored `size_band` bucket.** We store our own derived bucket (`solo`, `small`, `medium`, `large`), worked out partly from signals such as review counts, but never the review count itself. Is a derived bucket like this "Places content" that we may not store?
+3. **IN `consent_basis = legitimate_interest` label.** DPDP has no legitimate-interest basis. The `contact.consent_basis` column has only two values, and published business addresses in India carry `legitimate_interest` because it is the only other option. The real control is `email_source_url`: the send gate blocks any India email without the URL where the business published the address. Is that labelling acceptable, or should we add a value such as `publicly_available` before launch?
+4. **Per-country footer texts.** Please approve or correct each text. Values in braces are filled from env (`COMPANY_LEGAL_NAME`, `COMPANY_POSTAL_ADDRESS`, `PRIVACY_NOTICE_URL` or the policy row's `privacy_notice_url`, `GRIEVANCE_CONTACT_EMAIL`) and from the contact record. Every email also carries the header `List-Unsubscribe: <mailto:{mailbox unsubscribe address}?subject=unsubscribe>`, with no `List-Unsubscribe-Post`.
+
+   India (`footer_in_en`):
+
+   ```text
+   --
+   {legalName}, {postalAddress}
+   We found {contactEmail} published on {sourceUrl} and wrote because our services may help your business. We hold only your business name, this public email address and what we saw on your website. Privacy notice: {privacyNoticeUrl}
+   To ask what data we hold or to have it deleted, reply to this email. Grievance contact: {grievanceEmail}
+   Reply 'unsubscribe' and we will not contact you again.
+   ```
+
+   United States (`footer_us_en`, also the fallback for any other key):
+
+   ```text
+   --
+   {legalName}, {postalAddress}
+   Privacy notice: {privacyNoticeUrl}
+   Reply 'unsubscribe' and we will not contact you again.
+   ```
+
+5. **Send windows, holidays and caps.** These are judged in the recipient's local time zone. A lead with an unknown time zone is never emailed. Holidays are skipped: US federal holidays on their observed dates, and the India national days (26 January, 15 August, 2 October), plus festival dates that staff enter. Daily counters reset at midnight in the mailbox market's time zone (India: Asia/Kolkata; US: America/New_York). Sends are limited to one per recipient domain in any rolling 24 hours. Replies to a lead who wrote to us are exempt from the caps, but not from approval, suppression, policy, the window or the kill switch. Are these limits acceptable?
+
 ## country_policy rows to sign off
 
 Draft rows for **IN** and **US** (and a GB placeholder) are reference data: `pnpm db:migrate` creates them, and `pnpm start` runs it. They have `email_allowed = false` and `reviewed_by`/`reviewed_at` NULL, and re-running never changes a row that exists, so a reviewed row is never reverted. (`pnpm db:seed` is different: it loads fake demo businesses for development and must not be run on the database you use for real work.) A country with no reviewed row cannot receive email. Counsel confirms, per country: whether email is allowed, `requires_consent`, `allow_sole_traders`, `phone_outreach`, footer template, sending days and window, daily cap, and the `privacy_notice_url`.

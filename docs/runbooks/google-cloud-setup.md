@@ -18,12 +18,15 @@ Caps keep usage inside the free monthly limits. Method: in the console go to API
 
 Free-tier figures change. **Confirm the current free monthly usage caps on Google's Maps Platform pricing page before filling this table**, and note the date you checked.
 
-| API / method (SKU) | Current free monthly cap | Daily cap to set | Checked on |
-| --- | --- | --- | --- |
-| Places API (New): Text Search | _to fill_ | _to fill_ | _date_ |
-| Places API (New): Nearby Search | _to fill_ | _to fill_ | _date_ |
-| Places API (New): Place Details (fields in our mask) | _to fill_ | _to fill_ | _date_ |
-| PageSpeed Insights API | _to fill_ | _to fill_ | _date_ |
+| API / method (SKU) | App daily cap | App monthly cap | Current free monthly cap | Google daily quota to set | Checked on |
+| --- | --- | --- | --- | --- | --- |
+| Places API (New): Text Search (IDs only) | 200 | 4800 | _to fill_ | _to fill_ | _date_ |
+| Places API (New): Nearby Search | 200 | 4800 | _to fill_ | _to fill_ | _date_ |
+| Places API (New): Place Details (Enterprise fields in our mask) | 40 | 950 | _to fill_ | _to fill_ | _date_ |
+| Places API (New): Place Details, reviews | 40 | 950 | _to fill_ | _to fill_ | _date_ |
+| PageSpeed Insights API | 500 | none | _to fill_ | _to fill_ | _date_ |
+
+The app caps are `DEFAULT_API_BUDGETS` in `packages/core/src/usage`. For each Places method, set a matching per-method "Requests per day" quota cap on the Google Cloud Quotas page (at or just above the app's daily cap, never higher than the free monthly allowance divided by 30), and check the free usage caps on the Maps Platform pricing page before filling the "Current free monthly cap" column. Place Details with the phone and website fields, and with reviews, bills at the Enterprise tier, so those two rows are the tightest.
 
 The app also has its own per-API daily and monthly request caps (ARCHITECTURE §3.1); the Google quotas are the backstop.
 

@@ -1,0 +1,44 @@
+{
+  "input": {
+    "country": "US",
+    "companyName": "FAKE Lone Star Plumbing",
+    "category": "Plumber",
+    "placeTypes": ["plumber"],
+    "cityTier": 1,
+    "needs": [
+      {
+        "service": "automation",
+        "evidence": "No online quote or booking form",
+        "confidence": 0.75,
+        "source": "rule"
+      },
+      {
+        "service": "booking",
+        "evidence": "No way to book a visit online",
+        "confidence": 0.65,
+        "source": "rule"
+      }
+    ],
+    "sizeBand": "small",
+    "locationsCount": 1,
+    "reachability": "role_email",
+    "digitalMaturity": 3,
+    "flags": {
+      "franchiseOfChain": false,
+      "competitorAgency": false
+    },
+    "hasReply": false,
+    "engagementEvents": [],
+    "sequenceExhausted": false
+  },
+  "expected": {
+    "fit": 71,
+    "conversion": 57,
+    "grade": "C",
+    "reasons": [
+      "No online quote or booking form",
+      "Public business email found",
+      "Digitally ready for automation"
+    ]
+  }
+}

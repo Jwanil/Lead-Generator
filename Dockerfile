@@ -36,13 +36,21 @@ RUN pnpm --filter @leadgen/web build \
 
 # ---- runtime: installed deps (tsx stays for worker/migrate) + sources + the built web app ----
 FROM base AS runtime
+# Chromium for the worker (site audits, screenshots) and web (PDF export) lives outside any
+# home directory, readable by every uid, because the containers run as the host user.
 ENV NODE_ENV=production \
-    DATA_DIR=/app/data
+    DATA_DIR=/app/data \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 COPY --from=build /app/apps ./apps
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/scripts ./scripts
+# As root: the browser version matches the installed playwright package, and --with-deps
+# adds the system libraries Chromium needs.
+RUN pnpm --filter @leadgen/integrations exec playwright install --with-deps chromium \
+ && rm -rf /var/lib/apt/lists/* \
+ && chmod -R a+rX /opt/pw-browsers
 # Written by the app at runtime via the ./data bind mount.
 RUN mkdir -p /app/data && chmod 777 /app/data
 

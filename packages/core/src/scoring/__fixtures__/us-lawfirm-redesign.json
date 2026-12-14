@@ -1,0 +1,38 @@
+{
+  "input": {
+    "country": "US",
+    "companyName": "FAKE Harbor Law Group",
+    "category": "Law firm",
+    "placeTypes": ["lawyer"],
+    "cityTier": 1,
+    "needs": [
+      {
+        "service": "website_redesign",
+        "evidence": "Website looks dated and is slow on phones",
+        "confidence": 0.85,
+        "source": "rule"
+      }
+    ],
+    "sizeBand": "large",
+    "locationsCount": 3,
+    "reachability": "personal_email",
+    "digitalMaturity": 2,
+    "flags": {
+      "franchiseOfChain": false,
+      "competitorAgency": false
+    },
+    "hasReply": false,
+    "engagementEvents": [],
+    "sequenceExhausted": false
+  },
+  "expected": {
+    "fit": 69,
+    "conversion": 55,
+    "grade": "C",
+    "reasons": [
+      "Website looks dated and is slow on phones",
+      "Lawyer businesses usually have budget for this",
+      "Large business (200+ Google reviews)"
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "input": {
+    "country": "IN",
+    "companyName": "FAKE Kaveri Exports",
+    "category": "Exporter",
+    "placeTypes": [],
+    "cityTier": 2,
+    "needs": [
+      {
+        "service": "automation",
+        "evidence": "Takes orders and quotes by WhatsApp and phone only",
+        "confidence": 0.8,
+        "source": "rule"
+      },
+      {
+        "service": "ecommerce",
+        "evidence": "Catalogue is only a PDF",
+        "confidence": 0.6,
+        "source": "rule"
+      }
+    ],
+    "sizeBand": "medium",
+    "locationsCount": 2,
+    "reachability": "role_email",
+    "digitalMaturity": 2,
+    "flags": {
+      "franchiseOfChain": false,
+      "competitorAgency": false
+    },
+    "hasReply": false,
+    "engagementEvents": [],
+    "sequenceExhausted": false
+  },
+  "expected": {
+    "fit": 69,
+    "conversion": 55,
+    "grade": "C",
+    "reasons": [
+      "Takes orders and quotes by WhatsApp and phone only",
+      "Public business email found",
+      "Exporter businesses usually have budget for this"
+    ]
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "title": "Inbox",
+  "filters": {
+    "label": "Filter",
+    "needs_action": "Needs action",
+    "positive": "Positive",
+    "non_english": "Non-English",
+    "all": "All"
+  },
+  "country": {
+    "label": "Country",
+    "all": "All countries",
+    "IN": "India",
+    "US": "United States"
+  },
+  "empty": "No replies here yet.",
+  "loading": "Loading replies",
+  "loadMore": "Load more",
+  "noSubject": "(no subject)",
+  "selectPrompt": "Select a reply to read the thread.",
+  "intent": {
+    "interested": "Interested",
+    "meeting_request": "Meeting request",
+    "question": "Question",
+    "not_now": "Not now",
+    "objection": "Objection",
+    "not_interested": "Not interested",
+    "unsubscribe": "Unsubscribe",
+    "complaint": "Complaint",
+    "auto_reply": "Auto-reply",
+    "other": "Other"
+  },
+  "sentiment": {
+    "positive": "Positive",
+    "neutral": "Neutral",
+    "negative": "Negative"
+  },
+  "asks": {
+    "price": "Asked about pricing",
+    "timeline": "Asked about timeline",
+    "scope": "Asked about scope"
+  },
+  "objections": {
+    "label": "Objections",
+    "price": "Price",
+    "has_vendor": "Already has a vendor",
+    "timing": "Timing",
+    "other": "Other"
+  },
+  "bounce": "Bounce",
+  "autoReply": "Auto-reply",
+  "nonEnglishBadge": "Non-English",
+  "nonEnglishBanner": "This reply is not in English. It was classified automatically; answer in English.",
+  "thread": {
+    "title": "Thread",
+    "inbound": "Received",
+    "outbound": "Sent",
+    "viewLead": "Open lead",
+    "unclassified": "Not classified yet"
+  },
+  "draft": {
+    "review": "Review suggested reply",
+    "status": {
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "sent": "Sent",
+      "sending": "Sending"
+    }
+  },
+  "consent": {
+    "open": "Record WhatsApp consent",
+    "requested": "This reply asks to continue on WhatsApp.",
+    "recorded": "WhatsApp consent recorded",
+    "title": "Record WhatsApp consent",
+    "help": "Record consent only after reading the reply. The classification alone is not consent.",
+    "phone": "WhatsApp number",
+    "submit": "Record consent",
+    "cancel": "Cancel",
+    "invalid": "Enter a valid phone number.",
+    "error": "Could not record consent."
+  },
+  "meeting": {
+    "open": "Mark meeting booked",
+    "startsAt": "Meeting date and time",
+    "submit": "Mark booked",
+    "cancel": "Cancel",
+    "error": "Could not mark the meeting."
+  },
+  "reclassify": {
+    "action": "Reclassify",
+    "done": "Queued for reclassification."
+  }
+}

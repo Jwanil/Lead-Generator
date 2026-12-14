@@ -1,0 +1,57 @@
+{
+  "title": "System health",
+  "refreshed": "Updated {at}",
+  "timeZone": "Times in {zone}",
+  "queues": {
+    "title": "Queues",
+    "description": "Jobs per BullMQ queue.",
+    "name": "Queue",
+    "waiting": "Waiting",
+    "active": "Active",
+    "failed": "Failed",
+    "delayed": "Delayed",
+    "error": "Could not read queue counts. Is Redis running?",
+    "board": "Open Bull Board"
+  },
+  "apiUsage": {
+    "title": "API usage today",
+    "description": "Since midnight ({zone}), per provider.",
+    "empty": "No API calls yet",
+    "error": "Could not read API usage. Is Postgres running?",
+    "provider": "Provider",
+    "units": "Units",
+    "cost": "Cost"
+  },
+  "mailbox": {
+    "title": "Mailbox",
+    "description": "Outbound and inbound mail connection.",
+    "notConfigured": "Not configured",
+    "empty": "No mailboxes configured",
+    "error": "Could not read mailboxes. Is Postgres running?",
+    "name": "Mailbox",
+    "provider": "Provider",
+    "state": "State",
+    "lastPolled": "Last poll",
+    "paused": "Paused: {reason}",
+    "pausedNoReason": "Paused",
+    "running": "Running",
+    "never": "Never polled"
+  },
+  "backup": {
+    "title": "Last backup",
+    "description": "Database backup status.",
+    "none": "No backup yet",
+    "stale": "Older than 36 hours",
+    "ok": "Up to date",
+    "file": "{file} ({size})",
+    "dir": "Saved in {dir}"
+  },
+  "heartbeat": {
+    "title": "Worker heartbeat",
+    "description": "The worker reports in every minute.",
+    "none": "No heartbeat yet",
+    "stale": "Stale: the worker may be down",
+    "ok": "Worker is running",
+    "last": "Last seen {at}"
+  }
+}

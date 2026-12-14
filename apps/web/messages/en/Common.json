@@ -1,0 +1,23 @@
+{
+  "attribution": "Google Maps",
+  "notImplemented": "Not available yet.",
+  "grade": {
+    "A": "Grade A",
+    "B": "Grade B",
+    "C": "Grade C",
+    "D": "Grade D",
+    "F": "Grade F"
+  },
+  "stage": {
+    "new": "New",
+    "qualified": "Qualified",
+    "approved_to_contact": "Approved to contact",
+    "contacted": "Contacted",
+    "replied": "Replied",
+    "meeting_booked": "Meeting booked",
+    "proposal_sent": "Proposal sent",
+    "won": "Won",
+    "lost": "Lost",
+    "disqualified": "Disqualified"
+  }
+}

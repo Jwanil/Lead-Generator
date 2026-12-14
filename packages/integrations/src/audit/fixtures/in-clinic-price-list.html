@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <title>Price list</title>
+  </head>
+  <body>
+    <h2>Price list</h2>
+    <ul>
+      <li>Consultation: INR 300</li>
+      <li>Scaling: INR 1,500</li>
+    </ul>
+    <form action="/enquiry" method="post">
+      <input type="text" name="name" /><input type="tel" name="phone" /><textarea
+        name="message"
+      ></textarea
+      ><input type="hidden" name="csrf" /><input type="submit" />
+    </form>
+    <form action="/search"><input type="text" name="q" /></form>
+  </body>
+</html>
