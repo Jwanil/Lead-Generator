@@ -24,7 +24,7 @@ afterAll(() => pool.end());
 const listeners = async () =>
   (
     await db.execute<{ n: number }>(
-      sql`SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name = 'leadgen-events'`,
+      sql`SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name = 'leadgen-events' AND datname = current_database()`,
     )
   ).rows[0]!.n;
 
