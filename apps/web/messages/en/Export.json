@@ -1,1 +1,65 @@
-{}
+{
+  "button": "Export / Share",
+  "title": "Export / Share",
+  "notice": "Suppressed contacts are removed. Google Maps details are replaced by a Maps link.",
+  "format": {
+    "label": "Format",
+    "csv": "CSV",
+    "xlsx": "Excel",
+    "pdf": "PDF",
+    "html": "HTML",
+    "json": "JSON",
+    "crm_preset": "CRM preset",
+    "gsheets": "Google Sheets"
+  },
+  "columns": "Columns",
+  "column": {
+    "grade": "Grade",
+    "conversionScore": "Conversion score",
+    "topReasons": "Top reasons",
+    "stage": "Stage",
+    "needs": "Needs",
+    "suggestedService": "Suggested service",
+    "companyName": "Company name",
+    "phone": "Phone",
+    "address": "Address",
+    "website": "Website",
+    "publicEmail": "Public email",
+    "googleMapsUrl": "Google Maps link",
+    "campaign": "Campaign",
+    "country": "Country",
+    "city": "City",
+    "lastContactAt": "Last contact",
+    "nextActionAt": "Next action",
+    "fitScore": "Fit score",
+    "engagementScore": "Engagement score"
+  },
+  "crmPreset": {
+    "label": "CRM",
+    "hubspot": "HubSpot",
+    "zoho": "Zoho CRM",
+    "pipedrive": "Pipedrive"
+  },
+  "password": "ZIP password (optional, at least 8 characters)",
+  "submit": "Export",
+  "cancel": "Cancel",
+  "working": "Exporting",
+  "failed": "The export failed. Check the options and try again.",
+  "sheetsDone": "Sent to Google Sheets.",
+  "noColumns": "Pick at least one column.",
+  "report": {
+    "title": "Lead export",
+    "generatedAt": "Generated",
+    "filters": "Filters",
+    "search": "Search",
+    "byGrade": "Leads by grade",
+    "byStage": "Funnel by stage",
+    "byCountry": "India vs US",
+    "topLeads": "Top 25 leads",
+    "rows": "Leads"
+  },
+  "recent": {
+    "title": "Recent exports",
+    "empty": "No exports yet."
+  }
+}
