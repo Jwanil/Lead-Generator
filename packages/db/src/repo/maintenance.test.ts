@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { activity, appSetting, company, contact, exportLog, lead, suppression } from '../schema';
@@ -55,7 +56,8 @@ describe('retention', () => {
   });
 
   it('deletes leads and orphaned companies, keeps companies with another lead, never suppression', async () => {
-    await db.insert(suppression).values({ email: 'keep-w35@retention.example', reason: 'manual' });
+    const keepEmail = `keep-${randomUUID()}@retention.example`;
+    await db.insert(suppression).values({ email: keepEmail, reason: 'manual' });
     const a = await insertCompanyLead(db, 'IN', { lead: { stage: 'lost' }, campaign: true });
     await insertContact(db, { companyId: a.company.id });
     await insertMessage(db, { leadId: a.lead.id, direction: 'out' });
@@ -68,10 +70,7 @@ describe('retention', () => {
     expect(await db.select().from(contact)).toHaveLength(0);
     expect(await db.select().from(company).where(eq(company.id, b.company.id))).toHaveLength(1);
     expect((await db.select().from(lead).where(eq(lead.id, newer.id))).length).toBe(1);
-    const sup = await db
-      .select()
-      .from(suppression)
-      .where(eq(suppression.email, 'keep-w35@retention.example'));
+    const sup = await db.select().from(suppression).where(eq(suppression.email, keepEmail));
     expect(sup).toHaveLength(1);
   });
 
