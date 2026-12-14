@@ -282,7 +282,7 @@ export function createIntegrations(env: EnvInput, deps: IntegrationDeps): Integr
             ttlSeconds: e.PLACES_CACHE_TTL_SECONDS,
           }),
         })
-      : new FakePlacesClient();
+      : new FakePlacesClient({ usage });
 
   const search: SearchProvider =
     e.SEARCH_PROVIDER === 'brave'
