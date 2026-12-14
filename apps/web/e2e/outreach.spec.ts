@@ -134,16 +134,14 @@ async function openApproval(page: Page, s: Seed) {
   return item;
 }
 
-/**
- * A timeline row for an activity type. next-intl reads a dot in a message key as nesting, so
- * the timeline currently falls back to the raw type ("email.sent") instead of the label in
- * LeadDetail.json; accept either so this spec does not depend on that.
- */
+/** A timeline row for an activity type, matched on its label from LeadDetail.json. */
 function timelineEntry(page: Page, type: keyof typeof D.timeline.type) {
-  const label = D.timeline.type[type];
-  return page
-    .getByTestId('timeline')
-    .getByText(new RegExp(`^(${label}|${type.replaceAll('.', '\\.')})$`));
+  return page.getByTestId('timeline').getByText(D.timeline.type[type], { exact: true });
+}
+
+/** The block reasons shown under a "Send blocked" timeline row (a draft can have several). */
+function timelineReasons(page: Page, reason: keyof typeof D.timeline.reason) {
+  return page.getByTestId('timeline-reasons').filter({ hasText: D.timeline.reason[reason] });
 }
 
 async function activities(leadId: string, type: string) {
@@ -204,7 +202,7 @@ test('an approved IN email is sent with the footer and List-Unsubscribe, and the
 
   await page.goto(`/leads/${inn.lead.id}`);
   await expect(page.getByText(common.stage.contacted, { exact: true }).first()).toBeVisible();
-  await expect(timelineEntry(page, 'email.sent')).toBeVisible();
+  await expect(timelineEntry(page, 'email_sent')).toBeVisible();
 });
 
 test('an unapproved draft cannot be sent: nothing leaves, and the timeline says why', async ({
@@ -225,7 +223,8 @@ test('an unapproved draft cannot be sent: nothing leaves, and the timeline says 
   expect((blocked[0]!.payload as { reasons: string[] }).reasons).toContain('not_approved');
 
   await page.goto(`/leads/${us.lead.id}`);
-  await expect(timelineEntry(page, 'send.blocked')).toBeVisible();
+  await expect(timelineEntry(page, 'send_blocked')).toBeVisible();
+  await expect(timelineReasons(page, 'not_approved')).toBeVisible();
   expect((await draftOf(us.lead.id)).status).toBe('pending_approval');
 });
 
@@ -279,7 +278,8 @@ test('an unsubscribe reply suppresses the address, marks the lead Lost and block
   expect(blocked).toHaveLength(1);
   expect((blocked[0]!.payload as { reasons: string[] }).reasons).toContain('email_suppressed');
   await page.goto(`/leads/${inn.lead.id}`);
-  await expect(timelineEntry(page, 'send.blocked')).toBeVisible();
+  await expect(timelineEntry(page, 'send_blocked')).toBeVisible();
+  await expect(timelineReasons(page, 'email_suppressed')).toBeVisible();
 });
 
 test('the kill switch stops an approved send until it is released', async ({ page }) => {
