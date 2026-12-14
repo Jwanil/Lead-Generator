@@ -15,14 +15,14 @@ import { createDiscoverProcessor } from './discover';
 /** The fake, metered like GooglePlacesClient: budget check, then a usage record per call. */
 export class MeteredFakePlaces extends FakePlacesClient implements PlacesClient {
   readonly calls: string[] = [];
-  constructor(private readonly usage: UsageRecorder & BudgetGuard) {
+  constructor(private readonly meter: UsageRecorder & BudgetGuard) {
     super();
   }
   override async details(placeId: string, ctx?: { campaignId?: string | null }) {
-    await this.usage.assertWithinBudget('google_places', 'details', 1);
+    await this.meter.assertWithinBudget('google_places', 'details', 1);
     this.calls.push(`details:${placeId}`);
     const r = await super.details(placeId, ctx);
-    await this.usage.record({
+    await this.meter.record({
       provider: 'google_places',
       endpoint: 'details',
       units: 1,
@@ -32,7 +32,7 @@ export class MeteredFakePlaces extends FakePlacesClient implements PlacesClient 
     return r;
   }
   override async textSearch(r: Parameters<FakePlacesClient['textSearch']>[0]) {
-    await this.usage.assertWithinBudget('google_places', 'searchText', 1);
+    await this.meter.assertWithinBudget('google_places', 'searchText', 1);
     this.calls.push('textSearch');
     return super.textSearch(r);
   }
