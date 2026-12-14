@@ -1,7 +1,10 @@
 'use client';
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: Task 34 implements this */
 
+import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { ExportPage, LeadFilters, LeadSort } from '@leadgen/core/export';
+import { Button } from '@leadgen/ui';
+import { ExportDialog } from './export/export-dialog';
 
 export interface ExportButtonProps {
   page: ExportPage;
@@ -11,7 +14,16 @@ export interface ExportButtonProps {
   campaignId?: string;
 }
 
-// Task 2 stub: renders nothing until Task 34 replaces this file. Pages may mount it already.
-export function ExportButton(_props: ExportButtonProps) {
-  return null;
+/** Opens the export dialog for the page it is mounted on. */
+export function ExportButton(props: ExportButtonProps) {
+  const t = useTranslations('Export');
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        {t('button')}
+      </Button>
+      {open ? <ExportDialog {...props} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
 }
