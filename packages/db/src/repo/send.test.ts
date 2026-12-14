@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { approvalHash } from '@leadgen/core/compliance';
-import { draft as draftTable, message as messageTable } from '../schema';
+import { activity, draft as draftTable, message as messageTable } from '../schema';
 import {
   createTestDb,
   insertCompanyLead,
@@ -20,6 +20,7 @@ import {
   lockMailboxSendSlot,
   markDraftStatus,
   outboundMessageForDraft,
+  sweepableApprovedDrafts,
 } from './send';
 
 const { db, pool } = createTestDb();
@@ -72,6 +73,51 @@ const withLockTimeout = <T>(
   });
 
 describe.each(MARKETS)('repo/send (%s)', (market) => {
+  it('sweepableApprovedDrafts: approved with a contact, never sending, not last blocked for good', async () => {
+    const s = await scenario(market);
+    const extra = (o: Partial<typeof draftTable.$inferInsert>) =>
+      insertDraft(db, {
+        leadId: s.lead.id,
+        contactId: s.contact.id,
+        status: 'approved',
+        approvedAt: new Date(),
+        ...o,
+      });
+    const sending = await extra({ status: 'sending' });
+    const pending = await extra({ status: 'pending_approval', approvedAt: null });
+    const noContact = await extra({ contactId: null });
+    const killed = await extra({});
+    const suppressed = await extra({});
+    const suppressedThenDeferred = await extra({});
+    const blocked = (draftId: string, type: string, reasons: string[], at: string) =>
+      db.insert(activity).values({
+        leadId: s.lead.id,
+        actor: 'system',
+        type,
+        payload: { draftId, reasons },
+        at: new Date(at),
+      });
+    await blocked(killed.id, 'send.blocked', ['kill_switch'], '2026-12-14T05:00:00Z');
+    await blocked(suppressed.id, 'send.blocked', ['email_suppressed'], '2026-12-14T05:00:00Z');
+    await blocked(sending.id, 'send.blocked', ['kill_switch'], '2026-12-14T05:00:00Z');
+    await blocked(
+      suppressedThenDeferred.id,
+      'send.blocked',
+      ['email_suppressed'],
+      '2026-12-14T05:00:00Z',
+    );
+    await blocked(
+      suppressedThenDeferred.id,
+      'send.deferred',
+      ['outside_window'],
+      '2026-12-14T05:10:00Z',
+    );
+    const ids = await sweepableApprovedDrafts(db);
+    expect(new Set(ids)).toEqual(new Set([s.draft.id, killed.id, suppressedThenDeferred.id]));
+    for (const id of [sending.id, pending.id, noContact.id, suppressed.id])
+      expect(ids).not.toContain(id);
+  });
+
   it('lockDraftForSend returns the draft with contact, country and no threading for a first touch', async () => {
     const s = await scenario(market);
     const d = await db.transaction((tx) => lockDraftForSend(tx, s.draft.id));

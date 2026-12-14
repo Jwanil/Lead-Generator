@@ -4,7 +4,7 @@
 import { and, asc, eq, ne, notExists, sql } from 'drizzle-orm';
 import type { DraftKind, DraftStatus } from '@leadgen/core/domain';
 import type { OutboundEmail, SendResult } from '@leadgen/core/mail';
-import { company, contact, draft, lead, mailbox, message } from '../schema';
+import { activity, company, contact, draft, lead, mailbox, message } from '../schema';
 import type { DbOrTx } from './activity';
 
 export interface SendableDraft {
@@ -264,4 +264,54 @@ export async function mailboxOfMessage(db: DbOrTx, messageId: string): Promise<s
     .where(eq(message.id, messageId))
     .limit(1);
   return row?.mailboxId ?? null;
+}
+
+/**
+ * Block reasons the send sweep does not retry: only a new approval (or nothing) can clear
+ * them, so re-running the gate each hour would only add `send.blocked` rows.
+ */
+export const SWEEP_SKIP_REASONS = [
+  'email_suppressed',
+  'domain_suppressed',
+  'approval_stale',
+  'not_approved',
+  'reviewer_missing',
+  'reviewer_role',
+  'other_lead_contacted',
+] as const;
+
+/**
+ * Drafts the send sweep may re-enqueue: `approved` (never `sending`), with a contact, and not
+ * last blocked for a SWEEP_SKIP_REASONS reason (the latest `send.blocked` or `send.deferred`
+ * row for the draft decides). Oldest approval first. The worker still runs the full gate.
+ */
+export async function sweepableApprovedDrafts(db: DbOrTx): Promise<string[]> {
+  const skip = sql.join(
+    SWEEP_SKIP_REASONS.map((r) => sql`${r}`),
+    sql`, `,
+  );
+  const rows = await db
+    .select({ id: draft.id })
+    .from(draft)
+    .where(
+      and(
+        eq(draft.status, 'approved'),
+        sql`${draft.contactId} IS NOT NULL`,
+        sql`NOT EXISTS (
+          SELECT 1 FROM (
+            SELECT ${activity.type} AS type, ${activity.payload} AS payload
+            FROM ${activity}
+            WHERE ${activity.leadId} = ${draft.leadId}
+              AND ${activity.type} IN ('send.blocked', 'send.deferred')
+              AND ${activity.payload}->>'draftId' = ${draft.id}::text
+            ORDER BY ${activity.at} DESC
+            LIMIT 1
+          ) last
+          WHERE last.type = 'send.blocked'
+            AND jsonb_exists_any(last.payload->'reasons', ARRAY[${skip}]::text[])
+        )`,
+      ),
+    )
+    .orderBy(asc(draft.approvedAt), asc(draft.id));
+  return rows.map((r) => r.id);
 }

@@ -91,6 +91,8 @@ export async function createTestWorkerDeps(
     integrations,
     enqueue,
     enqueued: enqueue.jobs,
+    // Recorded jobs never run on their own; tests that need pending sends replace this.
+    pendingSendDraftIds: async () => new Set<string>(),
     get now() {
       return holder.now;
     },

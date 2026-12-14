@@ -85,6 +85,14 @@ export function repeatableSchedules(mailboxIds: string[]): ScheduleEntry[] {
       data: {},
     },
     {
+      // Re-enqueues approved drafts with no pending send job (processors/maintenance/send-sweep).
+      id: 'maintenance.send-sweep',
+      queue: 'maintenance',
+      name: 'send-sweep',
+      repeat: { pattern: '20 * * * *' },
+      data: {},
+    },
+    {
       id: 'learning.train-model',
       queue: 'learning',
       name: 'train-model',

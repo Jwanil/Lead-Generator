@@ -74,6 +74,7 @@ describe('scheduleRepeatables', () => {
       'maintenance.export-cleanup': '0 3 * * *',
       'maintenance.places-refresh': '0 4 * * *',
       'maintenance.deliverability': '5 * * * *',
+      'maintenance.send-sweep': '20 * * * *',
     });
     const learning = await queueFor('learning').getJobSchedulers();
     expect(Object.fromEntries(learning.map((s) => [s.key, s.pattern]))).toEqual({

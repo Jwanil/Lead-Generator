@@ -285,11 +285,6 @@ test('an unsubscribe reply suppresses the address, marks the lead Lost and block
 test('the kill switch stops an approved send until it is released', async ({ page }) => {
   skipOnHoliday('US', 'America/Chicago');
   await signIn(page);
-  const d = await e2eDb()
-    .select()
-    .from(draftTable)
-    .where(eq(draftTable.leadId, us.lead.id))
-    .then((r) => r[0]!);
 
   await page.goto('/compliance');
   await page.getByRole('button', { name: K.killSwitch.engage }).click();
@@ -311,9 +306,11 @@ test('the kill switch stops an approved send until it is released', async ({ pag
   await page.getByRole('dialog').getByRole('button', { name: K.killSwitch.confirm }).click();
   await expect(page.getByRole('status').filter({ hasText: K.killSwitch.stateOff })).toBeVisible();
 
-  await enqueueJob('send', 'draft', { draftId: d.id });
+  // Nothing re-enqueues the send by hand: releasing the switch asks the worker for a send
+  // sweep, which re-enqueues the approved draft through the gate (final review I1).
   await drainSends();
   const out = readOutbox('us');
   expect(out).toHaveLength(1);
   expect(out[0]!.email.to).toBe(us.contact.email);
+  expect((await draftOf(us.lead.id)).status).toBe('sent');
 });

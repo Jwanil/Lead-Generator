@@ -1,3 +1,4 @@
+import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import type { CompanyDetails } from '@leadgen/core/compliance';
@@ -33,6 +34,8 @@ export interface WorkerDeps {
   logger: Logger;
   integrations: Integrations;
   enqueue: Enqueue;
+  /** Draft ids of `send` jobs still waiting, delayed or running (the send sweep skips them). */
+  pendingSendDraftIds: () => Promise<Set<string>>;
   now: () => Date;
   dataDir: string;
   config: WorkerConfig;
@@ -103,17 +106,28 @@ export async function createWorkerDeps(
       mailboxes,
     });
     const enqueue = createEnqueue(redis);
+    const sendQueue = new Queue('send', { connection: redis });
+    const pendingSendDraftIds = async (): Promise<Set<string>> => {
+      const jobs = await sendQueue.getJobs(['waiting', 'delayed', 'active', 'prioritized']);
+      return new Set(
+        jobs
+          .map((j) => (j?.data as { draftId?: unknown } | undefined)?.draftId)
+          .filter((id): id is string => typeof id === 'string'),
+      );
+    };
     return {
       db,
       redis,
       logger,
       integrations,
       enqueue,
+      pendingSendDraftIds,
       now: () => new Date(),
       dataDir,
       config,
       close: async () => {
         await enqueue.close();
+        await sendQueue.close();
         await integrations.renderer.close().catch(() => undefined);
         await Promise.allSettled([redis.quit(), pool.end()]);
       },
