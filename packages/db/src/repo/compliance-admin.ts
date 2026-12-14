@@ -1,19 +1,23 @@
 // Admin-side compliance operations for the Compliance page. Suppression rows are only ever
 // inserted here (AGENTS hard rule 4): there is no function that removes or edits one.
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { nationalHolidays, type CountryPolicyView } from '@leadgen/core/compliance';
 import type { Grade, LeadStage, Reason, SuppressionReason } from '@leadgen/core/domain';
 import type { ExportSourceRow } from '@leadgen/core/export';
 import {
   activity,
+  audit,
   campaign,
   company,
+  consent,
   contact,
   countryPolicy,
   dataRequest,
+  draft,
   holiday,
   lead,
   mailbox,
+  meeting,
   message,
   needSignal,
   suppression,
@@ -256,11 +260,157 @@ export async function accessBundleRows(db: DbOrTx, requestId: string): Promise<E
   }));
 }
 
+const textArray = (xs: string[]) =>
+  sql`ARRAY[${sql.join(
+    xs.map((x) => sql`${x}`),
+    sql`, `,
+  )}]::text[]`;
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The address as a whole address only: not inside a longer local part or domain. */
+const wholeAddressPattern = (email: string) =>
+  `(?<![A-Za-z0-9._%+-])${escapeRegex(email)}(?![A-Za-z0-9-]|\\.[A-Za-z0-9])`;
+/** True when any string inside the jsonb column holds the whole address (decoded, any case). */
+const jsonHasAddress = (col: SQL, email: string) =>
+  sql`EXISTS (SELECT 1 FROM jsonb_path_query(${col}, 'strict $.**') v
+    WHERE jsonb_typeof(v) = 'string' AND (v #>> '{}') ~* ${wholeAddressPattern(email)})`;
+
 /**
- * Erase a data subject: delete the contacts with the request's email and the companies with
- * its domain (leads, messages and activity cascade), insert `legal_request` suppressions for
- * the email and the domain so we never contact them again, and complete the request. One
- * transaction. Sends nothing: staff send the confirmation themselves.
+ * The subject's personal data outside their contact rows, for an erasure (final review I3;
+ * ARCHITECTURE §Compliance erasure duty, which wins over the plan's contact-only text):
+ * - messages to or from them, or on their contacts: addresses, subject, body, translation
+ *   and the suggested reply are cleared; the rows stay (redacted) for threading, caps and
+ *   counts, with intent and sentiment kept;
+ * - drafts addressed to them or answering their messages are deleted;
+ * - consent rows (phones) on their contacts or evidenced by their messages are deleted;
+ * - meetings with their contacts are deleted;
+ * - activity rows whose payload holds their whole address (never a longer address that
+ *   contains it), or one of their reply texts on their own leads, are deleted;
+ * - their address is removed from audit `emails_found` and need evidence, and an audit's raw
+ *   crawl data that names them is dropped.
+ * Run before the contacts are deleted (those foreign keys are ON DELETE SET NULL).
+ */
+async function eraseSubjectRecords(
+  tx: DbOrTx,
+  email: string | null,
+  contactIds: string[],
+): Promise<void> {
+  const byAddress = email
+    ? sql`(lower(${message.fromEmail}) = ${email} OR lower(${message.toEmail}) = ${email})`
+    : undefined;
+  const byContact = contactIds.length ? inArray(message.contactId, contactIds) : undefined;
+  const msgConds = [byAddress, byContact].filter((c) => c !== undefined);
+  const msgs = msgConds.length
+    ? await tx
+        .select({
+          id: message.id,
+          leadId: message.leadId,
+          direction: message.direction,
+          body: message.bodyText,
+        })
+        .from(message)
+        .where(or(...msgConds))
+    : [];
+  const msgIds = msgs.map((m) => m.id);
+  // Their words, to find them quoted in activity payloads (notes and the like).
+  const replyTexts = [
+    ...new Set(
+      msgs
+        .filter((m) => m.direction === 'in' && m.body && m.body.trim().length >= 12)
+        .map((m) => m.body!.trim()),
+    ),
+  ];
+
+  // Reply texts are matched only on the subject's own leads: those their messages sit on and
+  // those of their contacts' companies. A staff note elsewhere that happens to repeat a short
+  // phrase ("Not interested") is someone else's data.
+  const ownLeadIds = new Set(msgs.map((m) => m.leadId));
+  if (contactIds.length) {
+    const rows = await tx
+      .select({ id: lead.id })
+      .from(lead)
+      .innerJoin(contact, eq(contact.companyId, lead.companyId))
+      .where(inArray(contact.id, contactIds));
+    for (const x of rows) ownLeadIds.add(x.id);
+  }
+
+  // Activity first, while the reply texts are still known.
+  const actConds = [
+    email ? jsonHasAddress(sql`${activity.payload}`, email) : undefined,
+    replyTexts.length && ownLeadIds.size
+      ? sql`${inArray(activity.leadId, [...ownLeadIds])} AND EXISTS (
+          SELECT 1 FROM jsonb_path_query(${activity.payload}, 'strict $.**') v,
+            unnest(${textArray(replyTexts)}) b
+          WHERE jsonb_typeof(v) = 'string' AND position(b in v #>> '{}') > 0)`
+      : undefined,
+  ].filter((c) => c !== undefined);
+  if (actConds.length) {
+    await tx.delete(activity).where(and(sql`${activity.payload} IS NOT NULL`, or(...actConds)));
+  }
+
+  const draftConds = [
+    contactIds.length ? inArray(draft.contactId, contactIds) : undefined,
+    msgIds.length ? inArray(draft.inReplyToMessageId, msgIds) : undefined,
+  ].filter((c) => c !== undefined);
+  if (draftConds.length) await tx.delete(draft).where(or(...draftConds));
+
+  const consentConds = [
+    contactIds.length ? inArray(consent.contactId, contactIds) : undefined,
+    msgIds.length ? inArray(consent.evidenceMessageId, msgIds) : undefined,
+  ].filter((c) => c !== undefined);
+  if (consentConds.length) await tx.delete(consent).where(or(...consentConds));
+
+  if (contactIds.length) await tx.delete(meeting).where(inArray(meeting.contactId, contactIds));
+
+  if (msgIds.length) {
+    await tx
+      .update(message)
+      .set({
+        fromEmail: email
+          ? sql`CASE WHEN lower(${message.fromEmail}) = ${email} THEN NULL ELSE ${message.fromEmail} END`
+          : message.fromEmail,
+        toEmail: email
+          ? sql`CASE WHEN lower(${message.toEmail}) = ${email} THEN NULL ELSE ${message.toEmail} END`
+          : message.toEmail,
+        contactId: null,
+        subject: null,
+        bodyText: null,
+        translationEn: null,
+        classification: sql`CASE WHEN ${message.classification} IS NULL THEN NULL
+          ELSE ${message.classification} || '{"suggested_reply": null}'::jsonb END`,
+      })
+      .where(inArray(message.id, msgIds));
+  }
+
+  if (email) {
+    const pattern = wholeAddressPattern(email);
+    await tx
+      .update(audit)
+      .set({
+        emailsFound: sql`ARRAY(SELECT e FROM unnest(${audit.emailsFound}) e WHERE lower(e) <> ${email})`,
+        raw: sql`CASE WHEN ${jsonHasAddress(sql`${audit.raw}`, email)} THEN NULL ELSE ${audit.raw} END`,
+      })
+      .where(
+        sql`EXISTS (SELECT 1 FROM unnest(${audit.emailsFound}) e WHERE lower(e) = ${email})
+          OR ${jsonHasAddress(sql`${audit.raw}`, email)}`,
+      );
+    await tx
+      .update(needSignal)
+      .set({ evidence: sql`regexp_replace(${needSignal.evidence}, ${pattern}, '[erased]', 'gi')` })
+      .where(sql`${needSignal.evidence} ~* ${pattern}`);
+  }
+}
+
+/**
+ * Erase a data subject, in one transaction:
+ * - with an email: their personal data outside the contact rows (eraseSubjectRecords:
+ *   messages redacted; drafts, consents, meetings and matching activity deleted), then every
+ *   contact row with that address;
+ * - with a domain: the companies with that domain (leads, messages, drafts and activity
+ *   cascade) and their contacts;
+ * - `legal_request` suppressions for the email and the domain, kept so we never contact them
+ *   again (the only place their address stays, with the request itself);
+ * - the request is completed last, so it is only `completed` when all of the above committed.
+ * Sends nothing: staff send the confirmation themselves.
  */
 export async function eraseSubject(
   db: DbOrTx,
@@ -273,27 +423,37 @@ export async function eraseSubject(
     if (!r) throw new Error('Unknown data request');
     if (r.kind !== 'erasure') throw new Error('Not an erasure request');
     if (r.status !== 'open') throw new Error('Request is not open');
+    const email = r.email ? r.email.trim().toLowerCase() : null;
     const domainCompanyIds = r.domain
       ? (await tx.select({ id: company.id }).from(company).where(eq(company.domain, r.domain))).map(
           (x) => x.id,
         )
       : [];
     const conds = [
-      r.email ? eq(contact.email, r.email) : undefined,
+      email ? sql`lower(${contact.email}) = ${email}` : undefined,
       domainCompanyIds.length ? inArray(contact.companyId, domainCompanyIds) : undefined,
     ].filter((c) => c !== undefined);
+    const contactIds = conds.length
+      ? (
+          await tx
+            .select({ id: contact.id })
+            .from(contact)
+            .where(or(...conds))
+        ).map((x) => x.id)
+      : [];
+    if (email || contactIds.length) await eraseSubjectRecords(tx, email, contactIds);
     let contactsDeleted = 0;
-    if (conds.length) {
+    if (contactIds.length) {
       const gone = await tx
         .delete(contact)
-        .where(or(...conds))
+        .where(inArray(contact.id, contactIds))
         .returning({ id: contact.id });
       contactsDeleted = gone.length;
     }
     if (domainCompanyIds.length) {
       await tx.delete(company).where(inArray(company.id, domainCompanyIds));
     }
-    if (r.email) await addSuppression(tx, { email: r.email, reason: 'legal_request' });
+    if (email) await addSuppression(tx, { email, reason: 'legal_request' });
     if (r.domain) await addSuppression(tx, { domain: r.domain, reason: 'legal_request' });
     await completeDataRequest(tx, requestId, userId, now);
     return { contactsDeleted, companiesDeleted: domainCompanyIds.length };

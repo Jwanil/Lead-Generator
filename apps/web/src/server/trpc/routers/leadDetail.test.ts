@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sql, eq } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { BudgetExceededError } from '@leadgen/core/usage';
@@ -16,6 +16,9 @@ import { createTestCaller, WEB_TEST_DB } from '../test-utils';
 const { db, pool } = createTestDb(WEB_TEST_DB);
 afterAll(() => pool.end());
 beforeEach(() => resetData(db));
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function code(p: Promise<unknown>): Promise<string> {
   try {
@@ -252,6 +255,8 @@ describe('notes and next action', () => {
 
 describe('draftEmail and rescore', () => {
   it('qualifies a new lead and enqueues one first-touch draft job', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-14T05:30:10Z'));
     const { caller, enqueued } = await createTestCaller({ db, role: 'sales' });
     const { lead: l } = await insertCompanyLead(db, 'IN');
     await caller.leadDetail.draftEmail({ leadId: l.id });
@@ -260,8 +265,23 @@ describe('draftEmail and rescore', () => {
     expect(enqueued[0]).toMatchObject({
       queue: 'draft',
       data: { leadId: l.id, kind: 'first_touch', reason: 'manual' },
-      opts: { jobId: `draft.first.${l.id}` },
+      opts: { jobId: `draft.first.${l.id}.202612140530` },
     });
+  });
+
+  it('a second request a minute or more later is queued again; one in the same minute is not', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-14T05:30:10Z'));
+    const { caller, enqueued } = await createTestCaller({ db, role: 'sales' });
+    const { lead: l } = await insertCompanyLead(db, 'US', { lead: { stage: 'qualified' } });
+    await caller.leadDetail.draftEmail({ leadId: l.id });
+    await caller.leadDetail.draftEmail({ leadId: l.id });
+    vi.setSystemTime(new Date('2026-12-14T05:31:00Z'));
+    await caller.leadDetail.draftEmail({ leadId: l.id });
+    expect(enqueued.map((j) => j.opts?.jobId)).toEqual([
+      `draft.first.${l.id}.202612140530`,
+      `draft.first.${l.id}.202612140531`,
+    ]);
   });
 
   it('refuses a lead in a stage that cannot be drafted', async () => {

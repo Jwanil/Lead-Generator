@@ -4,6 +4,7 @@ import { engagementEventsFromClassification, engagementScore } from '@leadgen/co
 import { WHATSAPP_OFFER_LINE, meetingLinkLine } from '@leadgen/core/mail';
 import type { ClassifyReplyOutput } from '@leadgen/core/llm-contracts';
 import { activity, contact, lead, mailbox, message, suppression } from '@leadgen/db';
+import { clearClassification } from '@leadgen/db/repo/inbox';
 import { applyStageEvent } from '@leadgen/db/repo/stages';
 import {
   insertCompanyLead,
@@ -12,6 +13,7 @@ import {
   resetData,
   type Preset,
 } from '@leadgen/db/testing';
+import { jobIds } from '@leadgen/integrations';
 import { FakeLlmProvider } from '@leadgen/integrations/llm';
 import { createTestWorkerDeps, runJob, type TestWorkerDeps } from '../testing';
 import { createClassifyReplyProcessor } from './classify-reply';
@@ -69,7 +71,8 @@ async function setup(
     bodyText: text,
     ...(inbound.fromEmail ? { fromEmail: inbound.fromEmail } : {}),
   });
-  const run = () => runJob(createClassifyReplyProcessor(deps), 'message', { messageId: m.id });
+  const run = (jobId?: string) =>
+    runJob(createClassifyReplyProcessor(deps), 'message', { messageId: m.id }, 0, jobId);
   return { l, c, m, run };
 }
 
@@ -110,6 +113,41 @@ describe('classify-reply', () => {
     expect(deps.enqueued.filter((j) => j.queue === 'draft')).toHaveLength(1);
     expect((await acts(l.id)).filter((t) => t === 'reply.classified')).toHaveLength(1);
     expect(m.id).toBeTruthy();
+  });
+
+  it.each(['IN', 'US'] as const)(
+    '%s an Inbox reclassify rescores and re-suggests a reply under fresh job ids',
+    async (preset) => {
+      const out = base({
+        intent: 'interested',
+        sentiment: 'positive',
+        suggested_reply: { subject: 's', body: 'Happy to help.' },
+      });
+      const { m, run } = await setup(out, 'Sounds interesting', preset);
+      await run(jobIds.classify(m.id));
+      await clearClassification(deps.db, m.id);
+      await run(`${jobIds.classify(m.id)}.r1765690200000`);
+      expect(calls).toBe(2);
+      const ids = (q: string) =>
+        deps.enqueued.filter((j) => j.queue === q).map((j) => j.opts?.jobId);
+      expect(ids('score')).toEqual([`score.reply.${m.id}`, `score.reply.${m.id}.r1765690200000`]);
+      expect(ids('draft')).toEqual([`draft.reply.${m.id}`, `draft.reply.${m.id}.r1765690200000`]);
+    },
+  );
+
+  it('a retry of the same reclassify job still enqueues score and draft once', async () => {
+    const out = base({
+      intent: 'interested',
+      sentiment: 'positive',
+      suggested_reply: { subject: 's', body: 'Happy to help.' },
+    });
+    const { m, run } = await setup(out, 'Sounds interesting');
+    const jobId = `${jobIds.classify(m.id)}.r1765690200000`;
+    await run(jobId);
+    await run(jobId);
+    expect(calls).toBe(1);
+    expect(deps.enqueued.filter((j) => j.queue === 'score')).toHaveLength(1);
+    expect(deps.enqueued.filter((j) => j.queue === 'draft')).toHaveLength(1);
   });
 
   it.each([

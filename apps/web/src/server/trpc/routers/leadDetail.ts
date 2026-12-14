@@ -9,6 +9,7 @@ import { recordActivity } from '@leadgen/db/repo/activity';
 import { confirmCompanyDetails, getLeadDetail } from '@leadgen/db/repo/lead-detail';
 import { recordMeeting, setNextAction } from '@leadgen/db/repo/replies';
 import { applyStageEvent } from '@leadgen/db/repo/stages';
+import { jobIds } from '@leadgen/integrations';
 import type { PlaceReviewSnippet } from '@leadgen/integrations/places';
 import { protectedProcedure, router, staffProcedure } from '../init';
 
@@ -204,7 +205,7 @@ export const leadDetailRouter = router({
       'draft',
       'create',
       { leadId: input.leadId, kind: 'first_touch', reason: 'manual' },
-      { jobId: `draft.first.${input.leadId}` },
+      { jobId: jobIds.firstDraft(input.leadId, new Date()) },
     );
   }),
 

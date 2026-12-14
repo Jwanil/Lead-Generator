@@ -4,6 +4,7 @@ import { createDeliverabilityHandler } from './deliverability';
 import { createExportCleanupHandler } from './export-cleanup';
 import { createPlacesRefreshHandler } from './places-refresh';
 import { createRetentionHandler } from './retention';
+import { createSendSweepHandler } from './send-sweep';
 
 /** Routes each maintenance job name to its handler (Task 35 fills the handlers). */
 export function createMaintenanceProcessor(deps: WorkerDeps): Processor<'maintenance'> {
@@ -12,6 +13,7 @@ export function createMaintenanceProcessor(deps: WorkerDeps): Processor<'mainten
     'export-cleanup': createExportCleanupHandler(deps),
     deliverability: createDeliverabilityHandler(deps),
     'places-refresh': createPlacesRefreshHandler(deps),
+    'send-sweep': createSendSweepHandler(deps),
   };
   return async (job) => {
     const handler = handlers[job.name];

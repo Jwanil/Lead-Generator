@@ -10,6 +10,7 @@ import {
   updateCampaign,
 } from '@leadgen/db/repo/campaigns-admin';
 import { protectedProcedure, reviewerProcedure, router } from '../init';
+import { requestSendSweep } from '../../send-sweep';
 
 export const campaignInput = z.object({
   name: z.string().min(3).max(120),
@@ -82,6 +83,7 @@ export const campaignsRouter = router({
   resume: reviewerProcedure.input(idInput).mutation(async ({ ctx, input }) => {
     await requireCampaign(ctx.db, input.id);
     await setCampaignStatus(ctx.db, input.id, 'active');
+    await requestSendSweep(ctx, 'campaign_resumed');
     return { status: 'active' as const };
   }),
   archive: reviewerProcedure.input(idInput).mutation(async ({ ctx, input }) => {

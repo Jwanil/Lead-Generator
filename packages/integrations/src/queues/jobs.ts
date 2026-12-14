@@ -12,6 +12,9 @@ export type ScoreTrigger =
   | 'bounce'
   | 'meeting';
 
+/** What made the web app ask for a send sweep (an operational block was lifted). */
+export type SendSweepTrigger = 'kill_switch_off' | 'mailbox_unpaused' | 'campaign_resumed';
+
 export interface JobPayloads {
   discover: { campaignId: string; requestedBy: string | null };
   dedupe: { campaignId: string; placeId: string; city: string | null; via: 'text' | 'nearby' };
@@ -35,7 +38,8 @@ export interface JobPayloads {
   'follow-up': Record<string, never>;
   calendar: Record<string, never>;
   notify: { leadId: string; messageId: string };
-  maintenance: Record<string, never>;
+  /** `trigger` is set on `send-sweep` jobs the web app enqueues (absent on the hourly run). */
+  maintenance: { trigger?: SendSweepTrigger };
   learning: Record<string, never>;
   system: Record<string, never>;
 }
@@ -54,9 +58,14 @@ export interface JobNames {
   'follow-up': 'scan';
   calendar: 'poll';
   notify: 'a-grade-reply';
-  maintenance: 'retention' | 'export-cleanup' | 'deliverability' | 'places-refresh';
+  maintenance: 'retention' | 'export-cleanup' | 'deliverability' | 'places-refresh' | 'send-sweep';
   learning: 'train-model' | 'rejection-summary' | 'ab-report';
   system: 'heartbeat';
+}
+
+/** UTC minute stamp, YYYYMMDDHHmm. */
+export function minuteStamp(d: Date): string {
+  return d.toISOString().slice(0, 16).replace(/[-T:]/g, '');
 }
 
 export const jobIds = {
@@ -66,4 +75,14 @@ export const jobIds = {
   classify: (messageId: string) => `classify.${messageId}`,
   followUp: (leadId: string, n: 1 | 2) => `draft.followup.${leadId}.${n}`,
   notify: (messageId: string) => `notify.${messageId}`,
+  /**
+   * A person's "draft a first touch" request. The minute stamp lets a later request through
+   * (after a rejection, an invalid LLM answer or a fixed block) while a double click in the
+   * same minute still dedupes; the draft worker refuses a second open first-touch draft.
+   */
+  firstDraft: (leadId: string, at: Date) => `draft.first.${leadId}.${minuteStamp(at)}`,
+  /** A send re-enqueued by the send sweep: one per draft per sweep minute. */
+  sendSweep: (draftId: string, at: Date) => `send.${draftId}.sweep${minuteStamp(at)}`,
+  /** A send sweep the web app asked for after lifting a block. */
+  sendSweepRun: (trigger: SendSweepTrigger, at: Date) => `send-sweep.${trigger}.${at.getTime()}`,
 };

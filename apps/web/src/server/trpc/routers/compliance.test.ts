@@ -211,6 +211,20 @@ describe('mailboxes', () => {
       'Warm-up review',
     ]);
   });
+
+  it.each(['in', 'us'])('unpausing mailbox %s asks the worker for a send sweep', async (id) => {
+    const { caller, enqueued } = await createTestCaller({ db, role: 'admin' });
+    await caller.compliance.updateMailbox({ id, paused: true, pausedReason: 'x' });
+    await caller.compliance.updateMailbox({ id, dailyNewContactCap: 20 });
+    expect(enqueued).toHaveLength(0);
+    await caller.compliance.updateMailbox({ id, paused: false });
+    expect(enqueued).toHaveLength(1);
+    expect(enqueued[0]).toMatchObject({
+      queue: 'maintenance',
+      name: 'send-sweep',
+      data: { trigger: 'mailbox_unpaused' },
+    });
+  });
 });
 
 describe('kill switch', () => {
@@ -225,6 +239,10 @@ describe('kill switch', () => {
     expect(await getKillSwitch(db)).toBe(true);
     await admin.caller.compliance.setKillSwitch({ engaged: false });
     expect(await getKillSwitch(db)).toBe(false);
+    // Only the release asks the worker for a send sweep.
+    expect(admin.enqueued.map((j) => [j.queue, j.name, j.data])).toEqual([
+      ['maintenance', 'send-sweep', { trigger: 'kill_switch_off' }],
+    ]);
   });
 });
 

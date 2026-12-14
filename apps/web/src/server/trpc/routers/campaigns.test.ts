@@ -86,6 +86,21 @@ describe('campaigns router', () => {
     expect(enqueued[0]!.opts?.jobId).toMatch(new RegExp(`^discover\\.${id}\\.\\d{12}$`));
   });
 
+  it('resume asks the worker for a send sweep; pause does not', async () => {
+    const { caller, enqueued } = await createTestCaller({ role: 'reviewer', db });
+    const { id } = await caller.campaigns.create(usCampaign);
+    await caller.campaigns.pause({ id });
+    expect(enqueued).toHaveLength(0);
+    await caller.campaigns.resume({ id });
+    expect(enqueued).toHaveLength(1);
+    expect(enqueued[0]).toMatchObject({
+      queue: 'maintenance',
+      name: 'send-sweep',
+      data: { trigger: 'campaign_resumed' },
+    });
+    expect(enqueued[0]!.opts?.jobId).toMatch(/^send-sweep\.campaign_resumed\.\d+$/);
+  });
+
   it('pause blocks runDiscovery; resume re-enables it; archive blocks too', async () => {
     const { caller, enqueued } = await createTestCaller({ role: 'reviewer', db });
     const { id } = await caller.campaigns.create(usCampaign);
@@ -97,7 +112,7 @@ describe('campaigns router', () => {
     await caller.campaigns.resume({ id });
     expect((await caller.campaigns.get({ id }))?.status).toBe('active');
     await caller.campaigns.runDiscovery({ id });
-    expect(enqueued).toHaveLength(1);
+    expect(enqueued.filter((j) => j.queue === 'discover')).toHaveLength(1);
     await caller.campaigns.archive({ id });
     expect((await caller.campaigns.get({ id }))?.status).toBe('archived');
     await expect(caller.campaigns.runDiscovery({ id })).rejects.toMatchObject({

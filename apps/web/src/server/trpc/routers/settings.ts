@@ -22,6 +22,7 @@ import { DEFAULT_SCORING_CONFIG } from '@leadgen/core/scoring';
 import { integrationKeyStatus, type IntegrationKeyStatus } from '@leadgen/integrations';
 import type { Context } from '../context';
 import { adminProcedure, protectedProcedure, router } from '../init';
+import { requestSendSweep } from '../../send-sweep';
 
 /** Key NAMES only, never values: the status of each integration area. */
 export type ApiKeyStatus = IntegrationKeyStatus;
@@ -84,6 +85,7 @@ export const settingsRouter = router({
     .input(z.object({ engaged: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       await setKillSwitch(ctx.db, input.engaged, ctx.session.userId);
+      if (!input.engaged) await requestSendSweep(ctx, 'kill_switch_off');
       return killSwitchStatus(ctx.db);
     }),
 

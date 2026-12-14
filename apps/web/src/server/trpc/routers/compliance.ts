@@ -24,6 +24,7 @@ import { getKillSwitch, setKillSwitch } from '@leadgen/db/repo/settings';
 import { addSuppression } from '@leadgen/db/repo/suppression';
 import { messages } from '@/i18n/messages';
 import { adminProcedure, protectedProcedure, reviewerProcedure, router } from '../init';
+import { requestSendSweep } from '../../send-sweep';
 
 const country = z
   .string()
@@ -211,6 +212,7 @@ export const complianceRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { id, ...patch } = input;
       await updateMailbox(ctx.db, id, patch);
+      if (patch.paused === false) await requestSendSweep(ctx, 'mailbox_unpaused');
       return { ok: true as const };
     }),
 
@@ -222,6 +224,7 @@ export const complianceRouter = router({
     .input(z.object({ engaged: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       await setKillSwitch(ctx.db, input.engaged, ctx.session.userId);
+      if (!input.engaged) await requestSendSweep(ctx, 'kill_switch_off');
       return { engaged: input.engaged };
     }),
 

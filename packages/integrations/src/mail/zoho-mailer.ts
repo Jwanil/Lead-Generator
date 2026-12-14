@@ -18,15 +18,12 @@ const NOT_SENT_CODES = new Set([
   'EPROXY',
   'EMAXRECIPIENTS',
 ]);
-/** Socket error codes that only happen while connecting. */
-const CONNECT_ERRORS = new Set([
-  'ECONNREFUSED',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'EADDRNOTAVAIL',
-]);
+/**
+ * Socket error codes that only happen while connecting. EHOSTUNREACH and ENETUNREACH are not
+ * here: an ICMP unreachable can also end an established socket after the content was sent,
+ * so they fall through to the command check (final review I4).
+ */
+const CONNECT_ERRORS = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EADDRNOTAVAIL']);
 /** nodemailer timeoutType values for timeouts before the session is set up. */
 const SETUP_TIMEOUTS = new Set(['CONNECT_TIMEOUT', 'GREETING_TIMEOUT', 'UPGRADE_TIMEOUT']);
 /** SMTP commands that come before MAIL FROM. */

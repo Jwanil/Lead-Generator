@@ -5,6 +5,7 @@ import { SORT_KEYS } from '@/lib/lead-filters';
 import { lead } from '@leadgen/db';
 import { filterOptions, queryLeads } from '@leadgen/db/repo/leads-query';
 import { applyStageEvent } from '@leadgen/db/repo/stages';
+import { jobIds } from '@leadgen/integrations';
 import { protectedProcedure, router, staffProcedure } from '../init';
 
 const filtersSchema = z.object({
@@ -95,13 +96,15 @@ export const leadsRouter = router({
 
   /**
    * Qualifies `new` leads, then enqueues a first-touch draft job (drafts still wait for human
-   * approval; nothing is sent from here). Job ids are per lead, so a repeat is a no-op.
+   * approval; nothing is sent from here). Job ids are per lead and minute (jobIds.firstDraft):
+   * a repeat in the same minute is a no-op, a later one (say after a rejection) is queued.
    */
   queueDrafts: staffProcedure
     .input(idsInput)
     .mutation(
       async ({ ctx, input }): Promise<{ queued: string[]; skipped: BulkResult['skipped'] }> => {
         const queued: string[] = [];
+        const now = new Date();
         const skipped: BulkResult['skipped'] = [];
         for (const id of new Set(input.ids)) {
           const [row] = await ctx.db
@@ -128,7 +131,7 @@ export const leadsRouter = router({
             'draft',
             'create',
             { leadId: id, kind: 'first_touch', reason: 'manual' },
-            { jobId: `draft.first.${id}` },
+            { jobId: jobIds.firstDraft(id, now) },
           );
           queued.push(id);
         }

@@ -91,6 +91,8 @@ export async function createTestWorkerDeps(
     integrations,
     enqueue,
     enqueued: enqueue.jobs,
+    // Recorded jobs never run on their own; tests that need pending sends replace this.
+    pendingSendDraftIds: async () => new Set<string>(),
     get now() {
       return holder.now;
     },
@@ -111,12 +113,13 @@ export async function createTestWorkerDeps(
   return deps;
 }
 
-/** Runs a processor on a plain job object, as BullMQ would. */
+/** Runs a processor on a plain job object, as BullMQ would (`id` is the BullMQ job id). */
 export async function runJob<Q extends QueueName>(
   p: Processor<Q>,
   name: JobNames[Q],
   data: JobPayloads[Q],
   attemptsMade = 0,
+  id?: string,
 ): Promise<void> {
-  await p({ name, data, attemptsMade });
+  await p({ ...(id !== undefined ? { id } : {}), name, data, attemptsMade });
 }

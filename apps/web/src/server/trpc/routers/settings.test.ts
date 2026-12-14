@@ -199,4 +199,18 @@ describe('settings kill switch', () => {
     await admin.caller.settings.setKillSwitch({ engaged: true });
     expect(await caller.settings.killSwitch()).toEqual({ engaged: true, state: 'on' });
   });
+
+  it('turning it off (only off) asks the worker for a send sweep', async () => {
+    const admin = await createTestCaller({ db });
+    await admin.caller.settings.setKillSwitch({ engaged: true });
+    expect(admin.enqueued).toHaveLength(0);
+    await admin.caller.settings.setKillSwitch({ engaged: false });
+    expect(admin.enqueued).toEqual([
+      expect.objectContaining({
+        queue: 'maintenance',
+        name: 'send-sweep',
+        data: { trigger: 'kill_switch_off' },
+      }),
+    ]);
+  });
 });

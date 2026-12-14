@@ -1,13 +1,30 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { company, contact, countryPolicy, dataRequest, holiday, lead, mailbox } from '../schema';
+import {
+  activity,
+  audit,
+  company,
+  consent,
+  contact,
+  countryPolicy,
+  dataRequest,
+  draft,
+  holiday,
+  lead,
+  mailbox,
+  meeting,
+  message,
+} from '../schema';
 import {
   createTestDb,
   insertCompanyLead,
   insertContact,
+  insertDraft,
+  insertMessage,
   insertUser,
   resetData,
   reviewPolicies,
+  type Preset,
 } from '../testing';
 import { recordActivity } from './activity';
 import {
@@ -121,6 +138,245 @@ describe('eraseSubject', () => {
     expect(req!.status).toBe('completed');
     expect(req!.handledBy).toBe(admin.id);
     expect(req!.completedAt!.getTime()).toBe(NOW.getTime());
+  });
+});
+
+/** Rows of every public table except `skip` whose text form contains `needle` (case-insensitive). */
+async function tablesContaining(needle: string, skip: string[]): Promise<Record<string, number>> {
+  const tables = await db.execute<{ t: string }>(
+    sql`SELECT table_name AS t FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name`,
+  );
+  const hits: Record<string, number> = {};
+  for (const { t } of tables.rows) {
+    if (skip.includes(t)) continue;
+    const r = await db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM ${sql.identifier(t)} x
+          WHERE position(lower(${needle}) in lower(x::text)) > 0`,
+    );
+    if (r.rows[0]!.n > 0) hits[t] = r.rows[0]!.n;
+  }
+  return hits;
+}
+
+describe.each(['IN', 'US'] as Preset[])('eraseSubject by email only (%s)', (market) => {
+  it('removes their address, reply text and phone everywhere but the suppression row', async () => {
+    const tag = uniq();
+    const admin = await insertUser(db, 'admin');
+    const a = await insertCompanyLead(db, market, { company: { domain: `${tag}.example` } });
+    const other = await insertCompanyLead(db, market);
+    const email = `priya-${tag}@${tag}.example`;
+    const reply = `Personal reply ${tag} about my sister's clinic`;
+    const phone = market === 'IN' ? `+9198${tag.length}7654321` : `+1312555${tag.length}012`;
+    const subjectContact = await insertContact(db, {
+      companyId: a.company.id,
+      email,
+      name: 'Priya',
+      emailSourceUrl: `https://${tag}.example/team`,
+    });
+    const keepContact = await insertContact(db, {
+      companyId: a.company.id,
+      email: `info@${tag}.example`,
+    });
+    const out = await insertMessage(db, {
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      direction: 'out',
+      fromEmail: `outreach-${market.toLowerCase()}@example.com`,
+      toEmail: email,
+      bodyText: `Hello Priya, we found ${email} published on your site.`,
+    });
+    const inbound = await insertMessage(db, {
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      direction: 'in',
+      fromEmail: email.toUpperCase(),
+      toEmail: `outreach-${market.toLowerCase()}@example.com`,
+      subject: `Re: ${reply}`,
+      bodyText: reply,
+      classification: {
+        intent: 'interested',
+        sentiment: 'positive',
+        suggested_reply: { subject: 'Re: hi', body: `Thanks Priya, about: ${reply}` },
+      },
+    });
+    // Sent from their address to another lead's thread, with no contact row.
+    const stray = await insertMessage(db, {
+      leadId: other.lead.id,
+      contactId: null,
+      direction: 'in',
+      fromEmail: email,
+      bodyText: `${reply} (second note)`,
+    });
+    const replyDraft = await insertDraft(db, {
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      kind: 'reply',
+      inReplyToMessageId: inbound.id,
+      subject: 'Re: your note',
+      body: `Hi Priya, thanks for: ${reply}`,
+      originalBody: `Hi Priya, thanks for: ${reply}`,
+    });
+    const keepDraft = await insertDraft(db, { leadId: a.lead.id, contactId: keepContact.id });
+    await db.insert(consent).values({
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      channel: 'whatsapp',
+      phoneE164: phone,
+      evidenceMessageId: inbound.id,
+      recordedBy: admin.id,
+    });
+    await db.insert(meeting).values({
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      startsAt: NOW,
+      source: 'calendar',
+      calendarEventId: `evt-${tag}`,
+    });
+    await db.insert(audit).values({
+      companyId: a.company.id,
+      url: `https://${tag}.example/`,
+      emailsFound: [email, `info@${tag}.example`],
+      raw: { pages: [{ url: `https://${tag}.example/team`, text: `Email ${email}` }] },
+    });
+    await recordActivity(db, {
+      leadId: a.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: `Call ${email} on Monday` },
+    });
+    await recordActivity(db, {
+      leadId: a.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: `She wrote: ${reply}` },
+    });
+    await recordActivity(db, {
+      leadId: a.lead.id,
+      actor: 'system',
+      type: 'email.sent',
+      payload: { messageId: out.id, kind: 'first_touch' },
+    });
+
+    const id = await createDataRequest(db, { kind: 'erasure', email, country: market }, NOW);
+    const r = await eraseSubject(db, id, admin.id, NOW);
+    expect(r.contactsDeleted).toBe(1);
+
+    // Their address, reply text and phone survive only in the suppression row (which keeps
+    // them from being contacted again) and the erasure request itself.
+    const keep = ['suppression', 'data_request'];
+    expect(await tablesContaining(email, keep)).toEqual({});
+    expect(await tablesContaining(reply, keep)).toEqual({});
+    expect(await tablesContaining(phone, keep)).toEqual({});
+    expect(await tablesContaining('Priya', keep)).toEqual({});
+    expect(await suppressionStatus(db, email)).toMatchObject({ email: true });
+    const [req] = await db.select().from(dataRequest).where(eq(dataRequest.id, id));
+    expect(req!.status).toBe('completed');
+
+    // Business records and counts stay: the company, the lead, the other contact and draft,
+    // the message rows (redacted), the intent, and the activity with ids only.
+    expect(await db.select().from(company).where(eq(company.id, a.company.id))).toHaveLength(1);
+    expect(await db.select().from(lead).where(eq(lead.id, a.lead.id))).toHaveLength(1);
+    expect(await db.select().from(contact).where(eq(contact.id, keepContact.id))).toHaveLength(1);
+    expect(await db.select().from(draft).where(eq(draft.id, keepDraft.id))).toHaveLength(1);
+    expect(await db.select().from(draft).where(eq(draft.id, replyDraft.id))).toHaveLength(0);
+    const msgs = await db.select().from(message).where(eq(message.leadId, a.lead.id));
+    expect(msgs).toHaveLength(2);
+    const inRow = msgs.find((m) => m.id === inbound.id)!;
+    expect(inRow.bodyText).toBeNull();
+    expect(inRow.fromEmail).toBeNull();
+    expect(inRow.classification).toMatchObject({ intent: 'interested', suggested_reply: null });
+    const strayRow = (await db.select().from(message).where(eq(message.id, stray.id)))[0]!;
+    expect([strayRow.fromEmail, strayRow.bodyText]).toEqual([null, null]);
+    expect(await db.select().from(consent).where(eq(consent.leadId, a.lead.id))).toHaveLength(0);
+    expect(await db.select().from(meeting).where(eq(meeting.leadId, a.lead.id))).toHaveLength(0);
+    const [au] = await db.select().from(audit).where(eq(audit.companyId, a.company.id));
+    expect(au!.emailsFound).toEqual([`info@${tag}.example`]);
+    const acts = await db.select().from(activity).where(eq(activity.leadId, a.lead.id));
+    expect(acts.map((x) => x.type)).toEqual(['email.sent']);
+  });
+});
+
+describe("eraseSubject leaves other people's data alone", () => {
+  it('keeps notes and audit data naming a longer address, and notes on other leads', async () => {
+    const tag = uniq();
+    const admin = await insertUser(db, 'admin');
+    const a = await insertCompanyLead(db, 'IN', { company: { domain: `${tag}.example` } });
+    const other = await insertCompanyLead(db, 'IN');
+    const email = `ram@${tag}.example`;
+    const longer = `sri${email}`;
+    const subjectContact = await insertContact(db, { companyId: a.company.id, email });
+    await insertMessage(db, {
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      direction: 'in',
+      fromEmail: email,
+      bodyText: 'Not interested',
+    });
+    await insertMessage(db, {
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      direction: 'in',
+      fromEmail: email,
+      bodyText: 'Please call me back tomorrow',
+    });
+    await recordActivity(db, {
+      leadId: a.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: `Spoke with ${longer} and\n${email} today` },
+    });
+    await recordActivity(db, {
+      leadId: a.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: `Not interested, she said` },
+    });
+    await recordActivity(db, {
+      leadId: other.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: `Contacted ${longer}; Not interested` },
+    });
+    await recordActivity(db, {
+      leadId: other.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: 'Please call me back tomorrow' },
+    });
+    await db.insert(audit).values({
+      companyId: other.company.id,
+      url: `https://${tag}.example/`,
+      emailsFound: [longer],
+      raw: { pages: [{ text: `Email ${longer}` }] },
+    });
+    await db.insert(audit).values({
+      companyId: a.company.id,
+      url: `https://${tag}.example/x`,
+      emailsFound: [email],
+      raw: { pages: [{ text: `Email ${longer} or\n${email}.` }] },
+    });
+    await db.execute(sql`INSERT INTO need_signal (lead_id, service, evidence, confidence, source)
+      VALUES (${other.lead.id}, 'website', ${`Contact ${longer} and ${email.toUpperCase()}`}, 0.5, 'rule')`);
+
+    const id = await createDataRequest(db, { kind: 'erasure', email, country: 'IN' }, NOW);
+    await eraseSubject(db, id, admin.id, NOW);
+
+    const texts = (await db.select({ p: activity.payload, l: activity.leadId }).from(activity)).map(
+      (x) => `${x.l === a.lead.id ? 'A' : 'O'}:${(x.p as { text: string }).text}`,
+    );
+    expect(texts.sort()).toEqual(
+      [`O:Contacted ${longer}; Not interested`, 'O:Please call me back tomorrow'].sort(),
+    );
+    const audits = await db.select().from(audit);
+    const otherAudit = audits.find((x) => x.companyId === other.company.id)!;
+    expect(otherAudit.emailsFound).toEqual([longer]);
+    expect(otherAudit.raw).toEqual({ pages: [{ text: `Email ${longer}` }] });
+    const ownAudit = audits.find((x) => x.companyId === a.company.id)!;
+    expect(ownAudit.emailsFound).toEqual([]);
+    expect(ownAudit.raw).toBeNull();
+    const ev = await db.execute(sql`SELECT evidence FROM need_signal`);
+    expect((ev.rows[0] as { evidence: string }).evidence).toBe(`Contact ${longer} and [erased]`);
   });
 });
 

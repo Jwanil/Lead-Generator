@@ -84,6 +84,7 @@ describe('maintenance dispatcher', () => {
       'export-cleanup',
       'deliverability',
       'places-refresh',
+      'send-sweep',
     ] as const) {
       await runJob(p, name, {});
     }
