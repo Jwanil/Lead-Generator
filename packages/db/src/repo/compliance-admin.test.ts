@@ -297,6 +297,89 @@ describe.each(['IN', 'US'] as Preset[])('eraseSubject by email only (%s)', (mark
   });
 });
 
+describe("eraseSubject leaves other people's data alone", () => {
+  it('keeps notes and audit data naming a longer address, and notes on other leads', async () => {
+    const tag = uniq();
+    const admin = await insertUser(db, 'admin');
+    const a = await insertCompanyLead(db, 'IN', { company: { domain: `${tag}.example` } });
+    const other = await insertCompanyLead(db, 'IN');
+    const email = `ram@${tag}.example`;
+    const longer = `sri${email}`;
+    const subjectContact = await insertContact(db, { companyId: a.company.id, email });
+    await insertMessage(db, {
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      direction: 'in',
+      fromEmail: email,
+      bodyText: 'Not interested',
+    });
+    await insertMessage(db, {
+      leadId: a.lead.id,
+      contactId: subjectContact.id,
+      direction: 'in',
+      fromEmail: email,
+      bodyText: 'Please call me back tomorrow',
+    });
+    await recordActivity(db, {
+      leadId: a.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: `Spoke with ${longer} and\n${email} today` },
+    });
+    await recordActivity(db, {
+      leadId: a.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: `Not interested, she said` },
+    });
+    await recordActivity(db, {
+      leadId: other.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: `Contacted ${longer}; Not interested` },
+    });
+    await recordActivity(db, {
+      leadId: other.lead.id,
+      actor: 'user',
+      type: 'note',
+      payload: { text: 'Please call me back tomorrow' },
+    });
+    await db.insert(audit).values({
+      companyId: other.company.id,
+      url: `https://${tag}.example/`,
+      emailsFound: [longer],
+      raw: { pages: [{ text: `Email ${longer}` }] },
+    });
+    await db.insert(audit).values({
+      companyId: a.company.id,
+      url: `https://${tag}.example/x`,
+      emailsFound: [email],
+      raw: { pages: [{ text: `Email ${longer} or\n${email}.` }] },
+    });
+    await db.execute(sql`INSERT INTO need_signal (lead_id, service, evidence, confidence, source)
+      VALUES (${other.lead.id}, 'website', ${`Contact ${longer} and ${email.toUpperCase()}`}, 0.5, 'rule')`);
+
+    const id = await createDataRequest(db, { kind: 'erasure', email, country: 'IN' }, NOW);
+    await eraseSubject(db, id, admin.id, NOW);
+
+    const texts = (await db.select({ p: activity.payload, l: activity.leadId }).from(activity)).map(
+      (x) => `${x.l === a.lead.id ? 'A' : 'O'}:${(x.p as { text: string }).text}`,
+    );
+    expect(texts.sort()).toEqual(
+      [`O:Contacted ${longer}; Not interested`, 'O:Please call me back tomorrow'].sort(),
+    );
+    const audits = await db.select().from(audit);
+    const otherAudit = audits.find((x) => x.companyId === other.company.id)!;
+    expect(otherAudit.emailsFound).toEqual([longer]);
+    expect(otherAudit.raw).toEqual({ pages: [{ text: `Email ${longer}` }] });
+    const ownAudit = audits.find((x) => x.companyId === a.company.id)!;
+    expect(ownAudit.emailsFound).toEqual([]);
+    expect(ownAudit.raw).toBeNull();
+    const ev = await db.execute(sql`SELECT evidence FROM need_signal`);
+    expect((ev.rows[0] as { evidence: string }).evidence).toBe(`Contact ${longer} and [erased]`);
+  });
+});
+
 describe('policies and mailboxes', () => {
   it('updatePolicy clears the review; markPolicyReviewed sets it again', async () => {
     const admin = await insertUser(db, 'admin');

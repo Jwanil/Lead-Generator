@@ -1,6 +1,6 @@
 // Admin-side compliance operations for the Compliance page. Suppression rows are only ever
 // inserted here (AGENTS hard rule 4): there is no function that removes or edits one.
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { nationalHolidays, type CountryPolicyView } from '@leadgen/core/compliance';
 import type { Grade, LeadStage, Reason, SuppressionReason } from '@leadgen/core/domain';
 import type { ExportSourceRow } from '@leadgen/core/export';
@@ -266,6 +266,13 @@ const textArray = (xs: string[]) =>
     sql`, `,
   )}]::text[]`;
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The address as a whole address only: not inside a longer local part or domain. */
+const wholeAddressPattern = (email: string) =>
+  `(?<![A-Za-z0-9._%+-])${escapeRegex(email)}(?![A-Za-z0-9-]|\\.[A-Za-z0-9])`;
+/** True when any string inside the jsonb column holds the whole address (decoded, any case). */
+const jsonHasAddress = (col: SQL, email: string) =>
+  sql`EXISTS (SELECT 1 FROM jsonb_path_query(${col}, 'strict $.**') v
+    WHERE jsonb_typeof(v) = 'string' AND (v #>> '{}') ~* ${wholeAddressPattern(email)})`;
 
 /**
  * The subject's personal data outside their contact rows, for an erasure (final review I3;
@@ -276,7 +283,8 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * - drafts addressed to them or answering their messages are deleted;
  * - consent rows (phones) on their contacts or evidenced by their messages are deleted;
  * - meetings with their contacts are deleted;
- * - activity rows whose payload holds their address or one of their reply texts are deleted;
+ * - activity rows whose payload holds their whole address (never a longer address that
+ *   contains it), or one of their reply texts on their own leads, are deleted;
  * - their address is removed from audit `emails_found` and need evidence, and an audit's raw
  *   crawl data that names them is dropped.
  * Run before the contacts are deleted (those foreign keys are ON DELETE SET NULL).
@@ -293,7 +301,12 @@ async function eraseSubjectRecords(
   const msgConds = [byAddress, byContact].filter((c) => c !== undefined);
   const msgs = msgConds.length
     ? await tx
-        .select({ id: message.id, direction: message.direction, body: message.bodyText })
+        .select({
+          id: message.id,
+          leadId: message.leadId,
+          direction: message.direction,
+          body: message.bodyText,
+        })
         .from(message)
         .where(or(...msgConds))
     : [];
@@ -307,11 +320,24 @@ async function eraseSubjectRecords(
     ),
   ];
 
+  // Reply texts are matched only on the subject's own leads: those their messages sit on and
+  // those of their contacts' companies. A staff note elsewhere that happens to repeat a short
+  // phrase ("Not interested") is someone else's data.
+  const ownLeadIds = new Set(msgs.map((m) => m.leadId));
+  if (contactIds.length) {
+    const rows = await tx
+      .select({ id: lead.id })
+      .from(lead)
+      .innerJoin(contact, eq(contact.companyId, lead.companyId))
+      .where(inArray(contact.id, contactIds));
+    for (const x of rows) ownLeadIds.add(x.id);
+  }
+
   // Activity first, while the reply texts are still known.
   const actConds = [
-    email ? sql`position(${email} in lower(${activity.payload}::text)) > 0` : undefined,
-    replyTexts.length
-      ? sql`EXISTS (
+    email ? jsonHasAddress(sql`${activity.payload}`, email) : undefined,
+    replyTexts.length && ownLeadIds.size
+      ? sql`${inArray(activity.leadId, [...ownLeadIds])} AND EXISTS (
           SELECT 1 FROM jsonb_path_query(${activity.payload}, 'strict $.**') v,
             unnest(${textArray(replyTexts)}) b
           WHERE jsonb_typeof(v) = 'string' AND position(b in v #>> '{}') > 0)`
@@ -356,21 +382,21 @@ async function eraseSubjectRecords(
   }
 
   if (email) {
-    const pattern = escapeRegex(email);
+    const pattern = wholeAddressPattern(email);
     await tx
       .update(audit)
       .set({
         emailsFound: sql`ARRAY(SELECT e FROM unnest(${audit.emailsFound}) e WHERE lower(e) <> ${email})`,
-        raw: sql`CASE WHEN position(${email} in lower(${audit.raw}::text)) > 0 THEN NULL ELSE ${audit.raw} END`,
+        raw: sql`CASE WHEN ${jsonHasAddress(sql`${audit.raw}`, email)} THEN NULL ELSE ${audit.raw} END`,
       })
       .where(
         sql`EXISTS (SELECT 1 FROM unnest(${audit.emailsFound}) e WHERE lower(e) = ${email})
-          OR position(${email} in lower(${audit.raw}::text)) > 0`,
+          OR ${jsonHasAddress(sql`${audit.raw}`, email)}`,
       );
     await tx
       .update(needSignal)
       .set({ evidence: sql`regexp_replace(${needSignal.evidence}, ${pattern}, '[erased]', 'gi')` })
-      .where(sql`position(${email} in lower(${needSignal.evidence})) > 0`);
+      .where(sql`${needSignal.evidence} ~* ${pattern}`);
   }
 }
 
