@@ -1,4 +1,4 @@
-import { notInArray } from 'drizzle-orm';
+import { and, eq, notInArray, sql } from 'drizzle-orm';
 import {
   MIN_CLOSED_LEADS,
   compareToRules,
@@ -112,6 +112,22 @@ export async function runTraining(
 
 export function createTrainModelHandler(deps: WorkerDeps): Processor<'learning'> {
   return async () => {
+    // Idempotent per ISO week: a retry or re-run must not save another model version.
+    const periodStart = isoWeekMonday(deps.now());
+    const [done] = await deps.db
+      .select({ id: weeklyReport.id })
+      .from(weeklyReport)
+      .where(
+        and(
+          eq(weeklyReport.kind, 'train_model'),
+          eq(weeklyReport.periodStart, periodStart),
+          sql`${weeklyReport.payload} -> 'version' is not null`,
+        ),
+      );
+    if (done) {
+      deps.logger.info({ periodStart }, 'train-model: already trained this week, skipping');
+      return;
+    }
     await runTraining(deps);
   };
 }

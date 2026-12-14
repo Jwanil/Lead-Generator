@@ -1,9 +1,15 @@
-import { and, desc, eq, inArray, isNull, max, or, sql } from 'drizzle-orm';
-import { FEATURE_KEYS, type TrainedModel, type TrainingRow } from '@leadgen/core/learning';
+import { and, eq, isNull, max, or, sql } from 'drizzle-orm';
+import {
+  FEATURE_KEYS,
+  rulesConversion,
+  type TrainedModel,
+  type TrainingRow,
+} from '@leadgen/core/learning';
 import type { ConversionFeatures } from '@leadgen/core/scoring';
-import { conversionModel, lead, scoreEvent } from '../schema';
+import { conversionModel, lead } from '../schema';
 import type { DbOrTx } from './activity';
 import { inTx } from './needs';
+import { getActiveScoringConfig } from './scoring-config';
 
 /** Losses that say nothing about fit: the lead asked not to be contacted. */
 const EXCLUDED_LOST_REASONS = ['unsubscribed', 'complaint'];
@@ -41,51 +47,29 @@ function parseFeatures(raw: unknown): ConversionFeatures | null {
 
 /**
  * won = 1, lost = 0; disqualified and unsubscribe/complaint losses excluded. Features come
- * from the lead's latest score_explanation. rulesProbability is the rules conversion / 100:
- * the latest score_event written without a model, else the lead's conversion score.
+ * from the lead's latest score_explanation. rulesProbability is the rules conversion / 100,
+ * recomputed from those same features with the active scoring config (what the score worker
+ * computes without a model), so rules and model always see the same information. Stored
+ * scores are never used: once a model is active they are the model's own output.
  */
 export async function closedLeadRows(db: DbOrTx): Promise<TrainingRow[]> {
   const leads = await db
-    .select({
-      id: lead.id,
-      stage: lead.stage,
-      conversion: lead.conversionScore,
-      explanation: lead.scoreExplanation,
-    })
+    .select({ id: lead.id, stage: lead.stage, explanation: lead.scoreExplanation })
     .from(lead)
     .where(closedFilter())
     .orderBy(lead.createdAt, lead.id);
   if (leads.length === 0) return [];
-  const events = await db
-    .select({ leadId: scoreEvent.leadId, conversion: scoreEvent.conversion })
-    .from(scoreEvent)
-    .where(
-      and(
-        inArray(
-          scoreEvent.leadId,
-          leads.map((l) => l.id),
-        ),
-        isNull(scoreEvent.modelVersion),
-      ),
-    )
-    .orderBy(desc(scoreEvent.at), desc(scoreEvent.id));
-  const rulesConversion = new Map<string, number>();
-  for (const e of events) {
-    if (e.conversion !== null && !rulesConversion.has(e.leadId)) {
-      rulesConversion.set(e.leadId, e.conversion);
-    }
-  }
+  const { config } = await getActiveScoringConfig(db);
 
   const rows: TrainingRow[] = [];
   for (const l of leads) {
     const features = parseFeatures((l.explanation as { features?: unknown } | null)?.features);
-    const conversion = rulesConversion.get(l.id) ?? l.conversion;
-    if (!features || conversion === null || conversion === undefined) continue;
+    if (!features) continue;
     rows.push({
       leadId: l.id,
       features,
       won: l.stage === 'won' ? 1 : 0,
-      rulesProbability: conversion / 100,
+      rulesProbability: rulesConversion(features, config.noReplyPenalty) / 100,
     });
   }
   return rows;

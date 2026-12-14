@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { DEFAULT_SCORING_CONFIG } from '@leadgen/core/scoring';
+import { rulesConversion } from '@leadgen/core/learning';
 import { conversionModel, weeklyReport } from '@leadgen/db';
 import { insertCompanyLead, resetData, type Preset } from '@leadgen/db/testing';
 import { createTestWorkerDeps, runJob, type TestWorkerDeps } from '../../testing';
@@ -31,39 +33,42 @@ function mulberry32(seed: number): () => number {
 }
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
 
-/** Half IN, half US. rulesShift 0 = calibrated rule scores; 2 = rules far too optimistic. */
-async function seedClosed(n: number, rulesShift: number) {
+/**
+ * Half IN, half US. The rules baseline is recomputed from the saved features, so the outcome
+ * decides calibration: rulesCalibrated = outcomes drawn from the rules probability itself;
+ * otherwise from a logistic truth the rule formula does not match.
+ */
+async function seedClosed(n: number, rulesCalibrated: boolean) {
   const rand = mulberry32(42);
   for (let i = 0; i < n; i++) {
     const preset: Preset = i % 2 === 0 ? 'IN' : 'US';
-    const fit = Math.round(rand() * 100);
-    const engagement = Math.round(rand() * 100);
-    const hasReply = rand() < 0.3 ? 1 : 0;
-    const needMax = rand();
-    const p = sigmoid(
-      -1 + 0.05 * (fit - 50) + 0.03 * (engagement - 50) + 1.2 * hasReply + 2 * (needMax - 0.5),
-    );
+    const features = {
+      fit: Math.round(rand() * 100),
+      engagement: Math.round(rand() * 100),
+      hasReply: (rand() < 0.3 ? 1 : 0) as 0 | 1,
+      needMax: rand(),
+      needCount: Math.floor(rand() * 5),
+      reach: rand(),
+      maturity: Math.round(rand() * 100),
+      cityTier: 1 + Math.floor(rand() * 3),
+      countryIN: (preset === 'IN' ? 1 : 0) as 0 | 1,
+      sequenceExhausted: (rand() < 0.2 ? 1 : 0) as 0 | 1,
+    };
+    const p = rulesCalibrated
+      ? rulesConversion(features, DEFAULT_SCORING_CONFIG.noReplyPenalty) / 100
+      : sigmoid(
+          -1 +
+            0.05 * (features.fit - 50) +
+            0.03 * (features.engagement - 50) +
+            1.2 * features.hasReply +
+            2 * (features.needMax - 0.5),
+        );
     const won = rand() < p;
-    const rules = sigmoid(Math.log(p / (1 - p)) + rulesShift);
     await insertCompanyLead(deps.db, preset, {
       lead: {
         stage: won ? 'won' : 'lost',
         lostReason: won ? null : 'no_budget',
-        conversionScore: Math.round(rules * 100),
-        scoreExplanation: {
-          features: {
-            fit,
-            engagement,
-            hasReply,
-            needMax,
-            needCount: Math.floor(rand() * 5),
-            reach: rand(),
-            maturity: Math.round(rand() * 100),
-            cityTier: 1 + Math.floor(rand() * 3),
-            countryIN: preset === 'IN' ? 1 : 0,
-            sequenceExhausted: rand() < 0.2 ? 1 : 0,
-          },
-        },
+        scoreExplanation: { features },
       },
     });
   }
@@ -75,7 +80,7 @@ async function openLead(preset: Preset, stage: 'new' | 'contacted' | 'won') {
 
 describe('train-model job', () => {
   it('with 150 closed leads writes only the weekly_report', async () => {
-    await seedClosed(150, 2);
+    await seedClosed(150, false);
     await run();
     expect(await deps.db.select().from(conversionModel)).toHaveLength(0);
     const reports = await deps.db.select().from(weeklyReport);
@@ -90,7 +95,7 @@ describe('train-model job', () => {
   });
 
   it('activates a model that beats miscalibrated rules and rescoring open leads', async () => {
-    await seedClosed(400, 2);
+    await seedClosed(400, false);
     const prev = await deps.db
       .insert(conversionModel)
       .values({
@@ -137,8 +142,19 @@ describe('train-model job', () => {
     });
   });
 
+  it('is idempotent per ISO week: a second run saves no new version or rescore', async () => {
+    await seedClosed(400, false);
+    await openLead('IN', 'new');
+    await run();
+    const enqueued = deps.enqueued.length;
+    await run();
+    expect(await deps.db.select().from(conversionModel)).toHaveLength(1);
+    expect(await deps.db.select().from(weeklyReport)).toHaveLength(1);
+    expect(deps.enqueued).toHaveLength(enqueued);
+  });
+
   it('rejects a model when the rules are already calibrated: no rescore, active untouched', async () => {
-    await seedClosed(400, 0);
+    await seedClosed(400, true);
     await openLead('IN', 'new');
     await run();
     const models = await deps.db.select().from(conversionModel);
@@ -149,7 +165,7 @@ describe('train-model job', () => {
 
 describe('pnpm learning:train --dry-run', () => {
   it('prints model vs rules metrics and writes nothing', async () => {
-    await seedClosed(400, 2);
+    await seedClosed(400, false);
     const lines: string[] = [];
     const code = await runCli(['--dry-run'], { deps, write: (s) => lines.push(s) });
     expect(code).toBe(0);
@@ -163,7 +179,7 @@ describe('pnpm learning:train --dry-run', () => {
   });
 
   it('reports too few closed leads without writing', async () => {
-    await seedClosed(30, 2);
+    await seedClosed(30, false);
     const lines: string[] = [];
     expect(await runCli(['--dry-run'], { deps, write: (s) => lines.push(s) })).toBe(0);
     expect(lines.join('\n')).toContain('30');

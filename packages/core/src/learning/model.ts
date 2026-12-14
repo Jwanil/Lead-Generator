@@ -16,6 +16,18 @@ export const FEATURE_KEYS: readonly (keyof ConversionFeatures)[] = [
   'sequenceExhausted',
 ];
 
+/**
+ * The rules conversion score (0-100) for saved features, as scoreLead computes it without a
+ * model (packages/core/src/scoring/index.ts). Lets rules and model see the same features.
+ */
+export function rulesConversion(f: ConversionFeatures, noReplyPenalty: number): number {
+  const clamp = (n: number) => Math.max(0, Math.min(100, n));
+  if (f.hasReply) return clamp(Math.round(0.35 * f.fit + 0.65 * f.engagement));
+  let c = Math.round(0.8 * f.fit);
+  if (f.sequenceExhausted) c -= noReplyPenalty;
+  return clamp(c);
+}
+
 /** rulesProbability = rules conversion / 100 */
 export interface TrainingRow {
   leadId: string;
